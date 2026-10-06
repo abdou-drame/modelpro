@@ -46,6 +46,14 @@ export const recordCompanyActivity = async (
   objectId?: number | null,
   details?: Record<string, unknown>
 ): Promise<void> => {
+  // Traçabilité renforcée de l'assistance ATAABA (cahier des charges §14) : une action faite
+  // pendant une session d'impersonation reste honnêtement visible dans le journal d'activité de
+  // l'ENTREPRISE elle-même (même auteur apparent, celui de l'utilisateur impersonné — la
+  // transparence vaut aussi pour le client), avec en plus une annotation technique retrouvable.
+  const detailsAvecAssistance = req.user?.impersonatedBy
+    ? { ...details, viaAssistanceAtaabaStaffId: req.user.impersonatedBy }
+    : details;
+
   await recordAudit({
     actorUserId: req.user!.id,
     actorType: 'company_user',
@@ -53,7 +61,7 @@ export const recordCompanyActivity = async (
     action,
     objectType,
     objectId,
-    details,
+    details: detailsAvecAssistance,
     req,
   });
 };

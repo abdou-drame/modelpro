@@ -293,3 +293,68 @@ describe('Journal d’audit', () => {
     expect(res.body.data[0].resultat).toBe('succes');
   });
 });
+
+describe('Assistance / impersonation (cahier des charges §14, traçabilité renforcée)', () => {
+  it('réservé au superadmin : support et readonly reçoivent 403', async () => {
+    for (const token of [supportToken, readonlyToken]) {
+      const res = await request(app).post(`/api/v1/backoffice/companies/${companyAId}/users/${companyAAdminId}/impersonate`)
+        .set('Authorization', `Bearer ${token}`).send({ motif: 'Test' });
+      expect(res.status).toBe(403);
+    }
+  });
+
+  it('motif obligatoire (400 sans lui)', async () => {
+    const res = await request(app).post(`/api/v1/backoffice/companies/${companyAId}/users/${companyAAdminId}/impersonate`)
+      .set('Authorization', `Bearer ${superToken}`).send({});
+    expect(res.status).toBe(400);
+  });
+
+  it('refuse si l’utilisateur ciblé n’appartient pas à l’entreprise indiquée (pas de fuite entre entreprises)', async () => {
+    const res = await request(app).post(`/api/v1/backoffice/companies/${companyBId}/users/${companyAAdminId}/impersonate`)
+      .set('Authorization', `Bearer ${superToken}`).send({ motif: 'Test' });
+    expect(res.status).toBe(404);
+  });
+
+  it('octroie un jeton court permettant d’agir avec l’identité réelle du client, journalise l’octroi ET chaque requête faite avec, et annote le journal d’activité de l’entreprise', async () => {
+    const grant = await request(app).post(`/api/v1/backoffice/companies/${companyAId}/users/${companyAAdminId}/impersonate`)
+      .set('Authorization', `Bearer ${superToken}`).send({ motif: 'Reproduire un bug signalé par le client' });
+    expect(grant.status).toBe(201);
+    expect(grant.body.expiresInMinutes).toBe(30);
+    expect(grant.body.impersonated.id).toBe(companyAAdminId);
+    const impersonationToken = grant.body.token as string;
+
+    // Le jeton agit vraiment comme l'utilisateur ciblé (même entreprise, même rôle).
+    const me = await request(app).get('/api/v1/companies/me').set('Authorization', `Bearer ${impersonationToken}`);
+    expect(me.status).toBe(200);
+    expect(me.body.id).toBe(companyAId);
+
+    // Une action métier prise avec ce jeton apparaît dans le journal d'activité de l'entreprise,
+    // honnêtement annotée comme faite via l'assistance ATAABA.
+    const customer = await request(app).post('/api/v1/crm/customers').set('Authorization', `Bearer ${impersonationToken}`)
+      .send({ nom: 'Client créé pendant assistance' });
+    expect(customer.status).toBe(201);
+
+    const activityLog = await request(app).get('/api/v1/companies/me/activity-log?action=client.cree').set('Authorization', `Bearer ${companyAToken}`);
+    const entry = activityLog.body.data.find((e: any) => e.objectId === customer.body.customer.id);
+    expect(entry.details.viaAssistanceAtaabaStaffId).toBeDefined();
+
+    // Traçabilité renforcée : l'octroi ET au moins une requête faite avec le jeton sont auditées
+    // côté back-office (actions distinctes du journal d'activité entreprise ci-dessus).
+    const auditLogs = await request(app).get(`/api/v1/backoffice/audit-logs?companyId=${companyAId}&limit=100`).set('Authorization', `Bearer ${superToken}`);
+    const actions = auditLogs.body.data.map((l: any) => l.action);
+    expect(actions).toContain('impersonation.grant');
+    expect(actions).toContain('impersonation.request');
+    const octroi = auditLogs.body.data.find((l: any) => l.action === 'impersonation.grant');
+    expect(JSON.parse(octroi.details).motif).toBe('Reproduire un bug signalé par le client');
+  });
+
+  it('refuse d’émettre un jeton pour un compte suspendu', async () => {
+    const member = await request(app).post('/api/v1/companies/members').set('Authorization', `Bearer ${companyAToken}`)
+      .send({ nom: 'Suspendu', prenom: 'Membre', telephone: '794000077', password: 'password', companyRole: 'readonly' });
+    await User.update({ statut: 'suspendu' }, { where: { id: member.body.id } });
+
+    const res = await request(app).post(`/api/v1/backoffice/companies/${companyAId}/users/${member.body.id}/impersonate`)
+      .set('Authorization', `Bearer ${superToken}`).send({ motif: 'Test' });
+    expect(res.status).toBe(400);
+  });
+});

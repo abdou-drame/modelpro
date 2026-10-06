@@ -44,3 +44,33 @@ export const verifyTwoFactorPendingToken = (token: string): number | null => {
     return null;
   }
 };
+
+export interface ImpersonationTarget {
+  id: number;
+  role: string;
+  sessionVersion: number;
+  companyId?: number | null;
+  companyRole?: string | null;
+}
+
+// Mécanisme d'assistance contrôlé (cahier des charges §14 "back-office ATAABA... mécanismes
+// contrôlés d'assistance/impersonation uniquement si nécessaire, avec traçabilité renforcée").
+// Jeton COURT (30 min, bien plus court que les 7 jours normaux) portant l'identité de
+// l'utilisateur ciblé, plus `impersonatedBy` (id du membre du staff ATAABA à l'origine) et
+// `purpose: 'impersonation'` — lus par authMiddleware.protect pour journaliser CHAQUE requête
+// faite avec ce jeton (traçabilité renforcée), pas seulement l'octroi initial.
+export const generateImpersonationToken = (target: ImpersonationTarget, impersonatedByStaffId: number): string => {
+  return jwt.sign(
+    {
+      id: target.id,
+      role: target.role,
+      sv: target.sessionVersion,
+      companyId: target.companyId ?? null,
+      companyRole: target.companyRole ?? null,
+      purpose: 'impersonation',
+      impersonatedBy: impersonatedByStaffId,
+    },
+    JWT_SECRET,
+    { expiresIn: '30m' }
+  );
+};

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from '../config/database';
 import { User } from '../models/User';
+import { AuditLog } from '../models/AuditLog';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -12,6 +13,9 @@ export interface AuthenticatedRequest extends Request {
     companyRole?: string | null;
     // Back-office ATAABA uniquement (role = 'ataaba_staff').
     platformRole?: string | null;
+    // Présent uniquement si cette requête utilise un jeton d'assistance/impersonation
+    // (voir utils/auth.generateImpersonationToken) : id du membre du staff ATAABA à l'origine.
+    impersonatedBy?: number | null;
   };
   file?: any;
   files?: any;
@@ -38,6 +42,7 @@ export const protect = async (req: AuthenticatedRequest, res: Response, next: Ne
       companyRole?: string | null;
       platformRole?: string | null;
       purpose?: string;
+      impersonatedBy?: number;
     };
 
     // Jeton temporaire émis par login() en attente de vérification 2FA (voir authController.ts) :
@@ -67,7 +72,27 @@ export const protect = async (req: AuthenticatedRequest, res: Response, next: Ne
       companyId: decoded.companyId ?? null,
       companyRole: decoded.companyRole ?? null,
       platformRole: decoded.platformRole ?? null,
+      impersonatedBy: decoded.purpose === 'impersonation' ? decoded.impersonatedBy ?? null : null,
     };
+
+    // Traçabilité renforcée (cahier des charges §14) : CHAQUE requête faite avec un jeton
+    // d'assistance est journalisée individuellement, pas seulement son octroi initial
+    // (backofficeController.impersonateCompanyUser). Fire-and-forget (ne doit jamais ralentir ni
+    // faire échouer la requête métier) — écrit directement AuditLog plutôt que via auditService
+    // pour éviter toute dépendance circulaire avec ce middleware.
+    if (decoded.purpose === 'impersonation') {
+      AuditLog.create({
+        actorUserId: decoded.impersonatedBy ?? null,
+        actorType: 'staff',
+        companyId: decoded.companyId ?? null,
+        action: 'impersonation.request',
+        objectType: 'User',
+        objectId: decoded.id,
+        resultat: 'succes',
+        details: JSON.stringify({ methode: req.method, chemin: req.originalUrl }),
+        ip: req.ip ?? null,
+      }).catch((e) => console.error('[Audit] Échec journalisation impersonation :', e));
+    }
 
     next();
   } catch (error) {

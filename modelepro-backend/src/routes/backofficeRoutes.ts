@@ -6,7 +6,7 @@ import {
   listCompanies, getCompanyDetail, listCompanyMembers,
   listPlans, createPlan, updatePlan,
   suspendCompany, reactivateCompany, changePlan, renewCompanySubscription, extendTrial, subscriptionHistory,
-  getPlatformStats, listAuditLogs,
+  getPlatformStats, listAuditLogs, impersonateCompanyUser,
 } from '../controllers/backofficeController';
 import { listAllTickets, getTicketAsStaff, replyAsStaff, updateTicketAsStaff } from '../controllers/supportController';
 import { listEvents as listPaytrackEvents, listTransactions as listPaytrackTransactions } from '../controllers/paytrackController';
@@ -46,6 +46,7 @@ router.put('/plans/:id', superadmin, updatePlan);
 router.get('/companies', anyStaff, listCompanies);
 router.get('/companies/:id', anyStaff, getCompanyDetail);
 router.get('/companies/:id/members', supportOrAbove, listCompanyMembers);
+router.post('/companies/:companyId/users/:userId/impersonate', superadmin, impersonateCompanyUser);
 router.get('/companies/:id/subscription/history', anyStaff, subscriptionHistory);
 router.patch('/companies/:id/suspend', superadmin, suspendCompany);
 router.patch('/companies/:id/reactivate', superadmin, reactivateCompany);

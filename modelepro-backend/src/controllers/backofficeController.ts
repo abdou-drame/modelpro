@@ -14,7 +14,7 @@ import { AuditLog } from '../models/AuditLog';
 import { SubscriptionPlan } from '../models/SubscriptionPlan';
 import { CompanySubscription } from '../models/CompanySubscription';
 import { SubscriptionEvent } from '../models/SubscriptionEvent';
-import { hashPassword } from '../utils/auth';
+import { hashPassword, generateImpersonationToken } from '../utils/auth';
 import { recordAudit } from '../services/auditService';
 import { effectiveStatus, recordSubscriptionEvent, renewSubscription } from '../services/subscriptionService';
 
@@ -185,6 +185,51 @@ export const listCompanyMembers = async (req: AuthenticatedRequest, res: Respons
     res.status(200).json(members);
   } catch (error) {
     console.error('Erreur listCompanyMembers :', error);
+    res.status(500).json({ error: 'Une erreur est survenue.' });
+  }
+};
+
+// POST /api/v1/backoffice/companies/:companyId/users/:userId/impersonate — superadmin uniquement.
+// Mécanisme d'assistance CONTRÔLÉ (cahier des charges §14 : "mécanismes contrôlés d'assistance/
+// impersonation uniquement si nécessaire, avec traçabilité renforcée") — permet au support ATAABA
+// de reproduire un problème avec l'identité réelle d'un utilisateur d'entreprise, sans jamais
+// connaître ni changer son mot de passe. Réservé au superadmin (pas 'support') : c'est l'action la
+// plus sensible du back-office, au même niveau que suspendre une entreprise ou changer son plan.
+// Traçabilité renforcée en 3 points : (1) l'octroi lui-même est audité avec motif obligatoire,
+// (2) jeton volontairement COURT (30 min, pas 7 jours) et CHAQUE requête faite avec est journalisée
+// individuellement (authMiddleware.protect), (3) toute action métier reste visible, annotée, dans
+// le propre journal d'activité de l'entreprise (auditService.recordCompanyActivity).
+export const impersonateCompanyUser = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const companyId = Number(req.params.companyId);
+    const userId = Number(req.params.userId);
+    const motif = req.body?.motif ? String(req.body.motif).trim() : '';
+    if (!motif) { res.status(400).json({ error: "motif requis (raison de l'assistance)." }); return; }
+
+    const company = await Company.findByPk(companyId);
+    if (!company) { res.status(404).json({ error: 'Entreprise introuvable.' }); return; }
+
+    const target = await User.findOne({ where: { id: userId, companyId, role: 'entreprise' } });
+    if (!target) { res.status(404).json({ error: 'Utilisateur introuvable dans cette entreprise.' }); return; }
+    if (target.statut !== 'actif') { res.status(400).json({ error: 'Ce compte est suspendu : assistance impossible.' }); return; }
+
+    const token = generateImpersonationToken(
+      { id: target.id, role: target.role, sessionVersion: target.sessionVersion, companyId: target.companyId, companyRole: target.companyRole },
+      req.user!.id
+    );
+
+    await audit(req, 'impersonation.grant', {
+      companyId, objectType: 'User', objectId: target.id,
+      details: { motif, cible: `${target.prenom} ${target.nom}`, dureeMinutes: 30 },
+    });
+
+    res.status(201).json({
+      token,
+      expiresInMinutes: 30,
+      impersonated: { id: target.id, nom: target.nom, prenom: target.prenom, companyId: target.companyId, companyRole: target.companyRole },
+    });
+  } catch (error) {
+    console.error('Erreur impersonateCompanyUser :', error);
     res.status(500).json({ error: 'Une erreur est survenue.' });
   }
 };

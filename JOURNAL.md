@@ -1343,6 +1343,39 @@ L'utilisateur a vérifié les 3 points ouverts ci-dessus contre du code réel d�
 
 - Prochaine étape : transmettre à M. Bamba un aperçu du score calculé sur une vraie entreprise test pour validation finale de la formule (seuils de notation à l'intérieur de chaque poste — pas les poids, déjà fixés par lui).
 
+## 2026-09-30 — Audit back-office ATAABA + mécanisme d'assistance (impersonation)
+
+- Objectif : suite à la question de l'utilisateur sur "l'admin de la plateforme", audit du back-office ATAABA (`backofficeController.ts`) point par point contre le §14 du cahier des charges (`Cahier_des_charges_Naatalix_ATAABA.docx`). Résultat : tout est déjà implémenté (recherche/consultation des entreprises, gestion des plans/abonnements, métriques d'usage, tickets/support, suivi des intégrations, audit des actions admin, statistiques globales sans données métier) **sauf un point explicitement nommé** : *"mécanismes contrôlés d'assistance/impersonation uniquement si nécessaire, avec traçabilité renforcée"*. L'utilisateur a demandé de le construire.
+
+- Décision de conception : réservé au **superadmin uniquement** (pas `support`), au même niveau de sensibilité que suspendre une entreprise ou changer son plan — c'est l'action la plus intrusive du back-office (agir avec l'identité réelle d'un client). Traçabilité renforcée en 3 points, pas juste l'octroi :
+  1. L'octroi (`POST /backoffice/companies/:companyId/users/:userId/impersonate`) exige un `motif` obligatoire et est audité (`impersonation.grant`).
+  2. Le jeton émis est volontairement COURT (30 min, pas les 7 jours normaux) et **chaque requête faite avec** est journalisée individuellement (`impersonation.request`, action+chemin+IP) — pas seulement l'octroi initial. Implémenté dans `authMiddleware.protect` (écriture directe sur `AuditLog`, fire-and-forget, pour éviter toute dépendance circulaire avec `auditService`).
+  3. Toute action métier prise pendant l'assistance reste visible dans le **propre journal d'activité de l'entreprise** (`GET /companies/me/activity-log`), annotée `viaAssistanceAtaabaStaffId` — jamais caché au client que l'action vient de l'assistance ATAABA.
+
+- Fichiers modifiés :
+  - `src/utils/auth.ts` — `generateImpersonationToken(target, impersonatedByStaffId)` : jeton 30 min portant l'identité complète de la cible (id/role/sv/companyId/companyRole) + `purpose: 'impersonation'` + `impersonatedBy`.
+  - `src/middlewares/authMiddleware.ts` — décode `impersonatedBy`/`purpose` et les expose sur `req.user.impersonatedBy` ; journalise chaque requête faite avec un tel jeton.
+  - `src/services/auditService.ts` — `recordCompanyActivity` ajoute `viaAssistanceAtaabaStaffId` aux détails quand `req.user.impersonatedBy` est présent.
+  - `src/controllers/backofficeController.ts` — nouveau `impersonateCompanyUser` : vérifie que la cible appartient bien à l'entreprise indiquée (pas de fuite entre entreprises) et qu'elle est active (refuse sur un compte suspendu).
+  - `src/routes/backofficeRoutes.ts` — route, gated `superadmin` uniquement.
+  - `API_NAATALIX.md` — section back-office complétée.
+
+- Tests ajoutés : `src/__tests__/backoffice.test.ts` (+5, nouveau describe "Assistance / impersonation") — réservé au superadmin (403 pour support/readonly), motif obligatoire (400), isolation stricte entre entreprises (404 si la cible n'appartient pas à l'entreprise indiquée dans l'URL), octroi + jeton fonctionnel (agit avec l'identité réelle du client) + traçabilité renforcée vérifiée sur les 3 points (octroi audité avec motif, requête individuelle auditée, action visible et annotée dans le journal d'activité de l'entreprise), refus sur un compte suspendu.
+
+- Commandes exécutées / Résultats :
+  ```
+  npx tsc --noEmit                    → OK
+  npx jest backoffice.test.ts         → 27/27 passants (après correction d'une collision de numéro de téléphone entre deux tests)
+  npm test (suite complète)           → 1 échec Cloudinary (pré-existant, environnemental), aucune régression
+  ```
+  Vérifié aussi en conditions réelles sur PostgreSQL (superadmin créé via `npm run staff:create`, entreprise de test réelle) : octroi → utilisation du jeton pour consulter `/companies/me` et créer un vrai client → `GET /companies/me/activity-log` montre l'action annotée `viaAssistanceAtaabaStaffId` → `GET /backoffice/audit-logs` montre bien les 3 niveaux de traçabilité (`impersonation.grant` avec motif, deux `impersonation.request` — un par requête faite avec le jeton — et l'action métier elle-même). Données de test nettoyées ensuite.
+
+- Limites / décisions assumées :
+  - Pas d'endpoint explicite pour "terminer" une session d'assistance avant son expiration — le jeton de 30 minutes expire naturellement (fenêtre de risque volontairement courte plutôt qu'un mécanisme de révocation supplémentaire à maintenir). Si l'utilisateur impersonné se déconnecte lui-même pendant ce temps (`sessionVersion` incrémenté), le jeton d'assistance devient aussi invalide immédiatement (effet de bord utile, pas un objectif premier).
+  - Réservé au superadmin : un membre `support` qui a besoin d'assistance sur un ticket doit demander à un superadmin de l'émettre pour lui. Changeable facilement (une ligne) si jugé trop restrictif en pratique.
+
+- Prochaine étape : au choix de l'utilisateur.
+
 ## Modèle d'entrée pour les prochaines étapes
 
 ### Date - Module

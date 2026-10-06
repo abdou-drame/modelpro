@@ -428,6 +428,18 @@ journal d'activité d'une entreprise).
 | `PATCH`/`POST` | `/backoffice/companies/:id/subscription/*` | superadmin | Changer de plan, renouveler, prolonger l'essai |
 | `GET` | `/backoffice/integrations/{paytrack,dexpay}/events` | support+ | Historique des événements webhook |
 | `GET`/`POST`/`PATCH` | `/backoffice/tickets*` | support+ | Traiter les tickets support (avec notes internes) |
+| `POST` | `/backoffice/companies/:companyId/users/:userId/impersonate` | superadmin | Assistance contrôlée — agir avec l'identité réelle d'un utilisateur client (voir ci-dessous) |
+
+**`POST /backoffice/companies/:companyId/users/:userId/impersonate`** — mécanisme d'assistance
+contrôlé (reproduire un bug signalé par un client sans connaître son mot de passe). Réservé au
+superadmin. Body `{ "motif": "Reproduire un bug signalé par le client" }` (obligatoire) → `201` :
+```json
+{ "token": "eyJhbGciOi...", "expiresInMinutes": 30, "impersonated": { "id": 42, "nom": "Sarr", "prenom": "Khady", "companyId": 1, "companyRole": "admin" } }
+```
+Ce `token` s'utilise exactement comme un jeton normal (`Authorization: Bearer ...`) mais :
+- il expire en **30 minutes** (pas 7 jours) ;
+- **chaque requête** faite avec est journalisée individuellement (`impersonation.request`, `GET /backoffice/audit-logs`) — pas seulement l'octroi (`impersonation.grant`, avec le motif) ;
+- toute action métier reste visible dans le **propre journal d'activité de l'entreprise** (`GET /companies/me/activity-log`), annotée `viaAssistanceAtaabaStaffId` — le client peut voir qu'une action a été faite via l'assistance ATAABA, jamais caché.
 
 **`POST /backoffice/2fa/setup`** :
 ```json
