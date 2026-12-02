@@ -119,6 +119,61 @@ const avoirsGate = requireFeature(PLAN_FEATURE_KEYS.AVOIRS);
 
 router.use(protect, requireCompany, enforceSubscription);
 
+/**
+ * @openapi
+ * /crm/customers:
+ *   get:
+ *     tags: [CRM — Clients]
+ *     summary: Liste des clients de l'entreprise
+ *     parameters:
+ *       - in: query
+ *         name: q
+ *         schema: { type: string }
+ *         description: Recherche par nom/téléphone/email
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, default: 20 }
+ *     responses:
+ *       200:
+ *         description: Liste paginée
+ *         content:
+ *           application/json:
+ *             schema:
+ *               allOf:
+ *                 - { $ref: '#/components/schemas/Pagination' }
+ *                 - type: object
+ *                   properties:
+ *                     customers:
+ *                       type: array
+ *                       items: { $ref: '#/components/schemas/Customer' }
+ *   post:
+ *     tags: [CRM — Clients]
+ *     summary: Créer un client (admin/manager/commercial)
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [nom]
+ *             properties:
+ *               nom: { type: string }
+ *               telephone: { type: string }
+ *               email: { type: string, format: email }
+ *               type: { type: string, enum: [particulier, entreprise] }
+ *     responses:
+ *       201:
+ *         description: Client créé
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 customer: { $ref: '#/components/schemas/Customer' }
+ */
 router.get('/customers/check-duplicate', checkDuplicate);
 router.get('/customers/export', exportCustomers);
 router.get('/customers', listCustomers);
@@ -165,6 +220,108 @@ router.post('/products', canWrite, createProduct);
 router.get('/products/:id', getProduct);
 router.put('/products/:id', canWrite, updateProduct);
 
+/**
+ * @openapi
+ * /crm/quotes:
+ *   get:
+ *     tags: [CRM — Devis]
+ *     summary: Liste des devis de l'entreprise
+ *     parameters:
+ *       - in: query
+ *         name: statut
+ *         schema: { type: string, enum: [brouillon, envoye, accepte, refuse, expire] }
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, default: 20 }
+ *     responses:
+ *       200:
+ *         description: Liste paginée des devis
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 quotes:
+ *                   type: array
+ *                   items: { $ref: '#/components/schemas/Quote' }
+ *                 total: { type: integer }
+ *   post:
+ *     tags: [CRM — Devis]
+ *     summary: Créer un devis
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [customerId, lines]
+ *             properties:
+ *               customerId: { type: integer }
+ *               siteId: { type: integer, nullable: true, description: 'Site rattaché (Business)' }
+ *               lines:
+ *                 type: array
+ *                 items: { $ref: '#/components/schemas/QuoteLine' }
+ *     responses:
+ *       201:
+ *         description: Devis créé (statut brouillon)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Quote' }
+ * /crm/quotes/{id}/send:
+ *   patch:
+ *     tags: [CRM — Devis]
+ *     summary: Envoyer un devis (brouillon → envoyé)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: Devis envoyé
+ * /crm/quotes/{id}/accept:
+ *   patch:
+ *     tags: [CRM — Devis]
+ *     summary: Accepter un devis (envoyé → accepté)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: Devis accepté
+ * /crm/quotes/{id}/convert-to-order:
+ *   post:
+ *     tags: [CRM — Devis]
+ *     summary: Convertir un devis accepté en commande commerciale
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       201:
+ *         description: Commande créée (hérite du siteId du devis)
+ * /crm/quotes/{id}/pdf:
+ *   get:
+ *     tags: [CRM — Devis]
+ *     summary: Télécharger le PDF du devis
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: PDF généré
+ *         content:
+ *           application/pdf:
+ *             schema: { type: string, format: binary }
+ */
 router.get('/quotes/export', exportQuotes);
 router.get('/quotes', listQuotes);
 router.post('/quotes', canWrite, createQuote);
@@ -196,6 +353,116 @@ router.post('/orders/:id/convert-to-invoice', canWrite, convertOrderToInvoice);
 router.get('/orders/:id/pdf', getOrderPdf);
 router.get('/orders/:id/delivery-note', getDeliveryNotePdf);
 
+/**
+ * @openapi
+ * /crm/invoices:
+ *   get:
+ *     tags: [CRM — Facturation]
+ *     summary: Liste des factures de l'entreprise
+ *     parameters:
+ *       - in: query
+ *         name: statut
+ *         schema: { type: string, enum: [brouillon, envoyee, partiellement_payee, payee, annulee] }
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, default: 1 }
+ *     responses:
+ *       200:
+ *         description: Liste paginée des factures
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 invoices:
+ *                   type: array
+ *                   items: { $ref: '#/components/schemas/Invoice' }
+ *                 total: { type: integer }
+ *   post:
+ *     tags: [CRM — Facturation]
+ *     summary: Créer une facture directe
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [customerId, lines]
+ *             properties:
+ *               customerId: { type: integer }
+ *               siteId: { type: integer, nullable: true }
+ *               lines:
+ *                 type: array
+ *                 items: { $ref: '#/components/schemas/QuoteLine' }
+ *     responses:
+ *       201:
+ *         description: Facture créée
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Invoice' }
+ * /crm/invoices/{id}/send:
+ *   patch:
+ *     tags: [CRM — Facturation]
+ *     summary: Envoyer une facture (brouillon → envoyée)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: Facture envoyée
+ * /crm/invoices/{id}/payments:
+ *   post:
+ *     tags: [CRM — Facturation]
+ *     summary: Enregistrer un règlement sur une facture
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [montant, modePaiement]
+ *             properties:
+ *               montant: { type: number, description: 'Montant en FCFA' }
+ *               modePaiement: { type: string, enum: [especes, wave, orange_money, virement, cheque, autre] }
+ *               reference: { type: string }
+ *     responses:
+ *       201:
+ *         description: Règlement enregistré
+ * /crm/invoices/{id}/credit-note:
+ *   post:
+ *     tags: [CRM — Facturation]
+ *     summary: Créer un avoir sur facture (plan Pro+)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       201:
+ *         description: Avoir créé (hérite du siteId de la facture d'origine)
+ * /crm/invoices/{id}/pdf:
+ *   get:
+ *     tags: [CRM — Facturation]
+ *     summary: Télécharger le PDF de la facture
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: PDF généré
+ *         content:
+ *           application/pdf:
+ *             schema: { type: string, format: binary }
+ */
 router.get('/invoices/export', exportInvoices);
 router.get('/invoices', listInvoices);
 router.post('/invoices', canWrite, createInvoice);

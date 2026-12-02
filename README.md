@@ -1,110 +1,174 @@
-# ModèlePro / Naatalix
+# Naatalix by ATAABA
 
-Place de marché mobile mettant en relation clients et artisans (tailleurs, couturiers, artisans du textile) en Afrique de l'Ouest (ModèlePro), sur laquelle est construit **Naatalix**, un module SaaS CRM/ERP multi-tenant destiné aux entreprises (clients, devis, commandes, facturation, stocks, fournisseurs, rentabilité, reporting multisite, facturation d'abonnement via DexPay...). Les deux vivent dans le même backend. Contexte sénégalais : monnaie FCFA, paiements Wave / Orange Money / Free Money / DexPay.
+**Naatalix** est un ERP/CRM SaaS multi-tenant pour les TPE/PME d'Afrique de l'Ouest, construit sur le même backend que **ModèlePro** (place de marché artisans/clients). Contexte sénégalais : monnaie FCFA, paiements Wave / Orange Money / Free Money / DexPay.
 
-Pour la référence complète des endpoints Naatalix, voir
-[`modelepro-backend/API_NAATALIX.md`](modelepro-backend/API_NAATALIX.md). Pour l'historique détaillé
-de chaque décision de conception (règles métier, tests, limites connues), voir
-[`JOURNAL.md`](JOURNAL.md).
+- Référence complète des endpoints Naatalix : [`modelepro-backend/API_NAATALIX.md`](modelepro-backend/API_NAATALIX.md)
+- Historique des décisions de conception : [`JOURNAL.md`](JOURNAL.md)
+- Roadmap et méthodologie : [`ROADMAP_BACKEND.md`](ROADMAP_BACKEND.md)
+
+---
 
 ## Structure du projet
 
 ```
 modelpro/
-├── modelepro-backend/   # API REST Node.js / Express / TypeScript (ModèlePro + Naatalix)
+├── modelepro-backend/   # API REST Node.js / Express / TypeScript (Naatalix + ModèlePro)
 └── modelpro-mobile/     # Application mobile React Native / Expo (ModèlePro)
 ```
 
+---
+
 ## Backend (`modelepro-backend`)
 
-- **Runtime** : Node.js 20 LTS
-- **Framework** : Express 5.x + TypeScript 5.4
-- **ORM** : Sequelize 6 + sequelize-typescript
-- **Base de données** : PostgreSQL (production) / SQLite in-memory (tests)
-- **Auth** : JWT 7 jours + bcrypt
-- **Tests** : Jest + Supertest
+| Couche | Choix |
+|---|---|
+| Runtime | Node.js 20 LTS |
+| Framework | Express 5.x + TypeScript 5.4 |
+| ORM | Sequelize 6 + sequelize-typescript |
+| Base de données | PostgreSQL (prod) / SQLite in-memory (tests) |
+| Auth | JWT 7 jours + bcrypt + 2FA (TOTP staff / OTP e-mail entreprises) |
+| Fichiers | Multer — stockage local (`/uploads/`) + Cloudinary (photos marketplace) |
+| Tests | Jest 29 + Supertest — **467/469 passants** |
+| CI | GitHub Actions (`.github/workflows/nodejs-ci.yml`) |
+| API Docs | Swagger UI — `GET /api/docs` (dev) · `GET /api/docs.json` |
+| Déploiement cible | VPS (Nginx + PM2) |
 
 ### Lancer le backend
 
 ```bash
 cd modelepro-backend
-cp .env.example .env   # renseigner DB_PASSWORD et JWT_SECRET
+cp .env.example .env   # renseigner les variables requises ci-dessous
 npm install
 npm run dev            # http://localhost:5000/api/v1
 ```
 
 ### Variables d'environnement requises
 
-```
+```env
 NODE_ENV=development
 PORT=5000
+
+# Base de données PostgreSQL
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=modelpro
 DB_USER=postgres
-DB_PASSWORD=<votre_mot_de_passe>
-JWT_SECRET=<clé_secrète>
+DB_PASSWORD=<mot_de_passe>
+
+# Sécurité — obligatoire, le serveur refuse de démarrer sans elles hors test
+JWT_SECRET=<clé_secrète_longue>
+APP_BASE_URL=http://localhost:5000
+
+# Optionnel en développement
+SMTP_HOST=         # e-mail OTP / alertes métier (journalise en console si absent)
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=
+
+# Optionnel — DexPay (paiement abonnements Naatalix)
+DEXPAY_PUBLIC_KEY=
+DEXPAY_SECRET_KEY=
+DEXPAY_BASE_URL=https://api.sandbox.dexpay.africa/v1
+# DEXPAY_PRODUCT_* : générés par `npm run dexpay:setup-products`
+
+# Optionnel — Cloudinary (photos marketplace ModèlePro)
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+
+# Production uniquement
+CORS_ORIGINS=https://app.naatalix.com,https://admin.naatalix.com
 ```
 
 ### Tests
 
 ```bash
-npm test
+npm test          # suite complète (Jest + Supertest, SQLite in-memory)
+npm run build     # vérification TypeScript
+npx tsc --noEmit  # vérification des types uniquement
 ```
 
 ---
 
-## Mobile (`modelpro-mobile`)
+## Modules Naatalix (ERP/CRM)
 
-- **Framework** : React Native 0.86 + Expo SDK 57
-- **Navigation** : expo-router v4 (file-based)
-- **État** : Zustand + TanStack Query
-- **UI** : NativeWind + expo-blur (glassmorphism) + react-native-reanimated v4
-- **Formulaires** : React Hook Form + Zod
+| Module | Statut | Formule minimale |
+|---|---|---|
+| Organisations / Multi-tenant | ✅ Complet | Toutes |
+| CRM (clients, prospects, contacts) | ✅ Complet | Toutes |
+| Pipeline commercial (opportunités) | ✅ Complet | Pro+ |
+| Tâches / Rendez-vous CRM | ✅ Complet | Pro+ |
+| Catalogue produits/services | ✅ Complet | Toutes |
+| Devis | ✅ Complet | Toutes |
+| Commandes commerciales | ✅ Complet | Toutes |
+| Facturation & règlements | ✅ Complet | Toutes |
+| Avoirs | ✅ Complet | Pro+ |
+| Fournisseurs & achats | ✅ Complet | Toutes |
+| Stocks (mouvements, inventaire, alertes) | ✅ Complet | Toutes (alertes/valorisation Pro+) |
+| Reporting multisite | ✅ Complet | Business |
+| Génération PDF (devis, facture, BL, reçu…) | ✅ Complet | Toutes |
+| Export CSV | ✅ Complet | Toutes |
+| Module rentabilité (simulations, marges) | ✅ Complet | Toutes (avancé Pro+) |
+| Score de santé financière /100 | ✅ Complet | Pro+ |
+| Prévisionnel vs réel | ✅ Complet | Pro+ |
+| Trésorerie prévisionnelle | ✅ Complet | Pro+ |
+| Dashboard de pilotage | ✅ Complet | Toutes (sections par formule) |
+| Abonnements SaaS (Essentiel/Pro/Business) | ✅ Complet | — |
+| Paiement abonnements via DexPay | ✅ Complet | — |
+| Back-office ATAABA (staff, audit) | ✅ Complet | — |
+| Support (tickets) | ✅ Complet | — |
+| 2FA TOTP (staff) + OTP e-mail (entreprises) | ✅ Complet | — |
+| Notifications e-mail (alertes métier) | ✅ Complet | — |
+| Journal d'activité équipe | ✅ Complet | Toutes |
+| Déconnexion serveur (invalidation JWT) | ✅ Complet | — |
 
-### Lancer l'application (development build)
+### Formules d'abonnement
 
-Prérequis : Android Studio installé, téléphone connecté en USB avec débogage activé.
+| Formule | Prix/mois | Utilisateurs | Sites | Périmètre |
+|---|---|---|---|---|
+| Essentiel | 5 000 FCFA | 2 | 1 | Gestion commerciale de base |
+| Pro | 10 000 FCFA | 5 | 2 | + stock, rentabilité avancée, pipeline |
+| Business | 20 000 FCFA | 15 | 5 | + multisite, consolidation, reporting avancé |
+| Entreprise | Sur devis | Illimité | Illimité | Négocié au cas par cas |
+
+---
+
+## ModèlePro (Marketplace artisans)
+
+Le même backend sert aussi **ModèlePro**, la place de marché mobile artisans/clients.
+
+### Fonctionnalités ModèlePro
+
+**Espace Client** : catalogue artisans, prise de commande, suivi de fabrication (7 étapes), rendez-vous, messagerie, paiements (Wave/OM/Free Money/Espèces), avis 5 critères, réclamations.
+
+**Espace Artisan** : dashboard statistiques, gestion catalogue, réception/traitement des commandes, agenda, profil + photos d'atelier, abonnement (Essentiel/Pro/Business).
+
+**Paiements** : Wave, Orange Money, Free Money, Espèces — paiements réels via PayTech (IPN signé, idempotent).
+
+### Application mobile ModèlePro
 
 ```bash
 cd modelpro-mobile
-cp .env.local.example .env.local   # renseigner EXPO_PUBLIC_API_URL
+cp .env.local.example .env.local   # EXPO_PUBLIC_API_URL=http://<IP>:5000/api/v1
 npm install --legacy-peer-deps
 npx expo run:android
 ```
 
-### Variables d'environnement
-
-```
-EXPO_PUBLIC_ENV=dev
-EXPO_PUBLIC_API_URL=http://<IP_machine>:5000/api/v1
-```
+| Couche | Choix |
+|---|---|
+| Framework | React Native 0.86 + Expo SDK 53 |
+| Navigation | expo-router v4 (file-based) |
+| État | Zustand + TanStack Query |
+| UI | NativeWind + expo-blur + react-native-reanimated v4 |
+| Formulaires | React Hook Form + Zod |
 
 ---
 
-## Fonctionnalités
+## Points de vigilance intégration front
 
-### Espace Client
-- Catalogue artisans et modèles (recherche, filtres)
-- Fiche artisan (profil, note, avis, catalogue)
-- Prise de commande avec mesures et options
-- Suivi de fabrication (timeline 7 étapes)
-- Prise et gestion de rendez-vous
-- Messagerie par commande (texte + photos)
-- Paiements (Wave, Orange Money, Free Money, Espèces)
-- Dépôt d'avis (5 critères : qualité, délai, communication, prix, professionnalisme)
-- Réclamations
-
-### Espace Artisan
-- Dashboard statistiques (revenus, commandes actives, note)
-- Gestion catalogue (ajout / modification / suppression de modèles)
-- Réception et traitement des commandes
-- Mise à jour statut fabrication + date de livraison
-- Gestion des rendez-vous (confirmer / refuser / reporter)
-- Profil + photos d'atelier + document de validation
-- Abonnement (mensuel / annuel)
-
-### Transversal
-- Notifications push (Firebase FCM)
-- Authentification JWT avec stockage sécurisé (expo-secure-store)
-- Design glassmorphism avec palette inspirée des textiles africains
+| Point | Spec/frontend | Backend réel |
+|---|---|---|
+| Profil artisan | `GET /artisans/me` | `GET /artisans/profile` |
+| Liste artisans publique | `GET /artisans` | `GET /artisans/search` |
+| Messagerie temps réel | WebSocket | REST polling uniquement (V1) |
