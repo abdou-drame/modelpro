@@ -13,6 +13,7 @@ import {
   updateMemberRole,
   removeMember,
   listActivityLog,
+  updateMyProfile,
 } from '../controllers/companyController';
 import { sendCompanyEmailOtp, enableCompanyEmailTwoFactor, disableCompanyEmailTwoFactor } from '../controllers/companyTwoFactorController';
 import { subscribeCompany, cancelCompanySubscription } from '../controllers/dexpayController';
@@ -76,6 +77,7 @@ router.post('/register', registerCompany);
  */
 router.get('/me', protect, requireCompany, getMyCompany);
 router.put('/me', protect, requireCompany, enforceSubscription, requireCompanyRole('admin'), updateMyCompany);
+router.patch('/me/profile', protect, requireCompany, updateMyProfile);
 router.post('/me/logo', protect, requireCompany, enforceSubscription, requireCompanyRole('admin'), upload.single('logo'), uploadCompanyLogo);
 
 // 2FA par e-mail (Phase 5) — libre-service sur son propre compte, aucun requireCompanyRole : ça

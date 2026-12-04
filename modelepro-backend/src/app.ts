@@ -93,7 +93,7 @@ if (process.env.NODE_ENV === 'production') {
 
 // En-têtes de sécurité de base (CSP désactivée : cette API ne sert pas de HTML, seulement du
 // JSON/fichiers statiques d'upload — une CSP par défaut casserait sans bénéfice ici).
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
 // CORS_ORIGINS optionnelle (ex. "https://app.naatalix.com,https://admin.naatalix.com") : liste
 // blanche en production. Non définie = comportement historique (tout domaine autorisé), conservé
@@ -108,7 +108,11 @@ app.use(express.json({
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // Servir les fichiers téléversés de façon statique
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
+  setHeaders: (res) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  },
+}));
 
 // Garde-fou anti-abus global (Phase 5) — les endpoints sensibles (login/2FA) ont en plus leur
 // propre limite, plus stricte, posée directement dans authRoutes.ts.

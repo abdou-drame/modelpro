@@ -331,3 +331,31 @@ export const listActivityLog = async (req: AuthenticatedRequest, res: Response):
     res.status(500).json({ error: 'Une erreur est survenue.' });
   }
 };
+
+// Tout membre peut mettre à jour son propre profil (email, nom, prénom).
+// Utile pour activer la 2FA par email qui exige user.email non nul.
+export const updateMyProfile = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const user = await User.findByPk(req.user!.id);
+    if (!user) { res.status(404).json({ error: 'Utilisateur introuvable.' }); return; }
+
+    const { email, nom, prenom } = req.body;
+    if (email !== undefined) user.email = email ? String(email).trim() : null as any;
+    if (nom    !== undefined) user.nom    = String(nom).trim();
+    if (prenom !== undefined) user.prenom = String(prenom).trim();
+
+    await user.save();
+
+    res.json({
+      id:        user.id,
+      nom:       user.nom,
+      prenom:    user.prenom,
+      telephone: user.telephone,
+      email:     user.email,
+      companyRole: (user as any).companyRole,
+    });
+  } catch (error) {
+    console.error('Erreur updateMyProfile :', error);
+    res.status(500).json({ error: 'Une erreur est survenue.' });
+  }
+};

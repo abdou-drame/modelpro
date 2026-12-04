@@ -11,6 +11,8 @@
     "test": "jest --runInBand --detectOpenHandles --forceExit",
     "seed": "ts-node --transpile-only src/seed.ts",
     "seed:reset": "ts-node --transpile-only src/seed.ts --force",
+    "seed:naatalix": "ts-node --transpile-only src/naatalixSeed.ts",
+    "seed:naatalix:reset": "ts-node --transpile-only src/naatalixSeed.ts --reset",
     "db:clean": "ts-node --transpile-only src/clean-db.ts",
     "staff:create": "ts-node --transpile-only src/createStaff.ts",
     "dexpay:setup-products": "ts-node --transpile-only src/setupDexpayProducts.ts"
@@ -74,6 +76,11 @@
       "json"
     ],
     "forceExit": true,
-    "detectOpenHandles": true
+    "detectOpenHandles": true,
+    "globals": {
+      "ts-jest": {
+        "diagnostics": false
+      }
+    }
   }
 }
