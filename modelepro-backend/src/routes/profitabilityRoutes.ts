@@ -45,6 +45,49 @@ router.get('/simulations/compare', advanced, compareSimulations);
 router.get('/supplier-comparison', advanced, supplierComparison);
 
 // Rentabilité avancée (2026-09-26) : prévisionnel vs réel, trésorerie, score /100.
+/**
+ * @openapi
+ * /crm/profitability/score:
+ *   get:
+ *     tags: [CRM — Rentabilité]
+ *     summary: Score de santé financière /100 (méthodologie ATAABA — plan Pro+)
+ *     description: |
+ *       Score composite /100 sur 6 dimensions :
+ *       rentabilité/marges 30 %, liquidité 20 %, créances 15 %,
+ *       performance CA 15 %, stocks 10 %, dettes 10 %.
+ *     parameters:
+ *       - in: query
+ *         name: periode
+ *         schema: { type: string, example: '2026-11' }
+ *         description: Période YYYY-MM (défaut = mois en cours)
+ *     responses:
+ *       200:
+ *         description: Score de santé financière
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/FinancialHealthScore' }
+ *       403:
+ *         description: Formule insuffisante (Pro minimum)
+ * /crm/profitability/score/historique:
+ *   get:
+ *     tags: [CRM — Rentabilité]
+ *     summary: Historique mensuel du score de santé financière (plan Pro+)
+ *     responses:
+ *       200:
+ *         description: Liste des snapshots mensuels
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items: { $ref: '#/components/schemas/FinancialHealthScore' }
+ * /crm/profitability/tresorerie:
+ *   get:
+ *     tags: [CRM — Rentabilité]
+ *     summary: Trésorerie prévisionnelle (plan Pro+)
+ *     responses:
+ *       200:
+ *         description: Flux prévisionnels entrées/sorties sur les 90 prochains jours
+ */
 router.get('/tresorerie', advanced, getTresorerie);
 router.get('/score', advanced, getProfitabilityScore);
 router.get('/score/historique', advanced, getFinancialHealthHistory);

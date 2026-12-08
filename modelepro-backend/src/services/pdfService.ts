@@ -12,7 +12,7 @@ const PAGE_WIDTH = 595.28; // A4 portrait, points
 
 const formatMontant = (n: number | null | undefined, devise = 'FCFA'): string => {
   const value = Math.round(n || 0);
-  return `${value.toLocaleString('fr-FR')} ${devise}`;
+  return `${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '/')} ${devise}`;
 };
 
 const formatDate = (d: Date | string | null | undefined): string => {
@@ -116,31 +116,50 @@ export interface PdfLine {
   totalLigneHT: number;
 }
 
-const COL = { designation: PAGE_MARGIN, qte: 280, pu: 340, remise: 410, taxe: 460, total: 500 };
+// Colonnes : designation(40→265), qte(267→307), pu(309→381), remise(383→425), taxe(427→467), total(469→555)
+// PAGE_WIDTH - PAGE_MARGIN = 555.28 — aucune colonne ne dépasse cette limite.
+const COL = { designation: PAGE_MARGIN, qte: 267, pu: 309, remise: 383, taxe: 427, total: 469 };
+const COL_W = { designation: 220, qte: 38, pu: 70, remise: 40, taxe: 38, total: 86 };
+const FOOTER_RESERVE = 90; // espace réservé pour le pied de page
 
-// Tableau des lignes (devis/commande/facture) — retourne le y après le tableau. Ne gère pas la
-// pagination multi-page (limite MVP assumée, documents courts en pratique).
-export const drawLinesTable = (doc: PDFKit.PDFDocument, y: number, lines: PdfLine[], devise: string): number => {
+const drawTableHeader = (doc: PDFKit.PDFDocument, y: number): number => {
   doc.fontSize(8).font('Helvetica-Bold');
-  doc.text('Désignation', COL.designation, y, { width: 230 });
-  doc.text('Qté', COL.qte, y, { width: 50, align: 'right' });
-  doc.text('P.U.', COL.pu, y, { width: 60, align: 'right' });
-  doc.text('Remise', COL.remise, y, { width: 40, align: 'right' });
-  doc.text('Taxe', COL.taxe, y, { width: 35, align: 'right' });
-  doc.text('Total HT', COL.total, y, { width: 95, align: 'right' });
+  doc.text('Désignation', COL.designation, y, { width: COL_W.designation });
+  doc.text('Qté', COL.qte, y, { width: COL_W.qte, align: 'right' });
+  doc.text('P.U.', COL.pu, y, { width: COL_W.pu, align: 'right' });
+  doc.text('Remise', COL.remise, y, { width: COL_W.remise, align: 'right' });
+  doc.text('Taxe', COL.taxe, y, { width: COL_W.taxe, align: 'right' });
+  doc.text('Total HT', COL.total, y, { width: COL_W.total, align: 'right' });
   y += 12;
   doc.moveTo(PAGE_MARGIN, y).lineTo(PAGE_WIDTH - PAGE_MARGIN, y).strokeColor('#000000').stroke();
-  y += 6;
+  return y + 6;
+};
+
+// Tableau des lignes (devis/commande/facture) — retourne le y après le tableau.
+// Gère les désignations longues (hauteur de ligne dynamique) et les sauts de page.
+export const drawLinesTable = (doc: PDFKit.PDFDocument, y: number, lines: PdfLine[], devise: string): number => {
+  y = drawTableHeader(doc, y);
 
   doc.font('Helvetica').fontSize(8);
   for (const line of lines) {
-    doc.text(line.designation, COL.designation, y, { width: 230 });
-    doc.text(String(line.quantite), COL.qte, y, { width: 50, align: 'right' });
-    doc.text(formatMontant(line.prixUnitaire, devise), COL.pu, y, { width: 60, align: 'right' });
-    doc.text(`${line.remisePct || 0}%`, COL.remise, y, { width: 40, align: 'right' });
-    doc.text(`${line.tauxTaxe || 0}%`, COL.taxe, y, { width: 35, align: 'right' });
-    doc.text(formatMontant(line.totalLigneHT, devise), COL.total, y, { width: 95, align: 'right' });
-    y += 16;
+    const desigHeight = doc.heightOfString(line.designation, { width: COL_W.designation });
+    const rowHeight = Math.max(16, Math.ceil(desigHeight) + 6);
+
+    // Saut de page si plus assez de place (réserve footer)
+    if (y + rowHeight > doc.page.height - FOOTER_RESERVE) {
+      doc.addPage();
+      y = PAGE_MARGIN;
+      y = drawTableHeader(doc, y);
+      doc.font('Helvetica').fontSize(8);
+    }
+
+    doc.text(line.designation, COL.designation, y, { width: COL_W.designation });
+    doc.text(String(line.quantite), COL.qte, y, { width: COL_W.qte, align: 'right' });
+    doc.text(formatMontant(line.prixUnitaire, devise), COL.pu, y, { width: COL_W.pu, align: 'right' });
+    doc.text(`${line.remisePct || 0}%`, COL.remise, y, { width: COL_W.remise, align: 'right' });
+    doc.text(`${line.tauxTaxe || 0}%`, COL.taxe, y, { width: COL_W.taxe, align: 'right' });
+    doc.text(formatMontant(line.totalLigneHT, devise), COL.total, y, { width: COL_W.total, align: 'right' });
+    y += rowHeight;
   }
   y += 4;
   doc.moveTo(PAGE_MARGIN, y).lineTo(PAGE_WIDTH - PAGE_MARGIN, y).strokeColor('#cccccc').stroke();
@@ -157,7 +176,12 @@ export interface PdfTotals {
 }
 
 export const drawTotalsBlock = (doc: PDFKit.PDFDocument, y: number, totals: PdfTotals, devise: string): number => {
-  const x = 380;
+  // Saut de page si le bloc totaux ne tient pas avant le footer
+  if (y + 100 > doc.page.height - FOOTER_RESERVE) {
+    doc.addPage();
+    y = PAGE_MARGIN + 10;
+  }
+  const x = 370;
   const width = PAGE_WIDTH - PAGE_MARGIN - x;
   doc.fontSize(9).font('Helvetica');
 

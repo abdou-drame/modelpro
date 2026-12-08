@@ -13,6 +13,7 @@ import {
   updateMemberRole,
   removeMember,
   listActivityLog,
+  updateMyProfile,
 } from '../controllers/companyController';
 import { sendCompanyEmailOtp, enableCompanyEmailTwoFactor, disableCompanyEmailTwoFactor } from '../controllers/companyTwoFactorController';
 import { subscribeCompany, cancelCompanySubscription } from '../controllers/dexpayController';
@@ -24,10 +25,59 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
+/**
+ * @openapi
+ * /companies/register:
+ *   post:
+ *     tags: [Companies]
+ *     summary: Création d'une entreprise Naatalix (inscription admin)
+ *     security: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { $ref: '#/components/schemas/CompanyRegisterRequest' }
+ *     responses:
+ *       201:
+ *         description: Entreprise créée — JWT + profil utilisateur + objet company
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 token: { type: string }
+ *                 user: { $ref: '#/components/schemas/User' }
+ *                 company: { $ref: '#/components/schemas/Company' }
+ *       400:
+ *         description: Données invalides
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Error' }
+ */
 router.post('/register', registerCompany);
 
+/**
+ * @openapi
+ * /companies/me:
+ *   get:
+ *     tags: [Companies]
+ *     summary: Profil de l'entreprise connectée
+ *     responses:
+ *       200:
+ *         description: Profil entreprise + abonnement actif
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Company' }
+ *   put:
+ *     tags: [Companies]
+ *     summary: Mise à jour du profil entreprise (admin uniquement)
+ *     responses:
+ *       200:
+ *         description: Profil mis à jour
+ */
 router.get('/me', protect, requireCompany, getMyCompany);
 router.put('/me', protect, requireCompany, enforceSubscription, requireCompanyRole('admin'), updateMyCompany);
+router.patch('/me/profile', protect, requireCompany, updateMyProfile);
 router.post('/me/logo', protect, requireCompany, enforceSubscription, requireCompanyRole('admin'), upload.single('logo'), uploadCompanyLogo);
 
 // 2FA par e-mail (Phase 5) — libre-service sur son propre compte, aucun requireCompanyRole : ça

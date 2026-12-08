@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 
 describe('Organisation / Tenant (Naatalix)', () => {
-  it('crée une entreprise et son compte admin en un seul appel', async () => {
+  it("cree une entreprise et son compte admin en un seul appel", async () => {
     const res = await request(app).post('/api/v1/companies/register').send({
       companyNom: 'Atelier A',
       nom: 'Diallo',
@@ -52,7 +52,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(userInDb?.companyId).toBe(companyAId);
   });
 
-  it('refuse la création d’entreprise si le téléphone est déjà utilisé', async () => {
+  it("refuse la creation d'entreprise si le telephone est deja utilise", async () => {
     const res = await request(app).post('/api/v1/companies/register').send({
       companyNom: 'Doublon',
       nom: 'X',
@@ -63,7 +63,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(res.status).toBe(400);
   });
 
-  it('connecte l’admin de l’entreprise et embarque companyId/companyRole dans la réponse', async () => {
+  it("connecte l'admin et embarque companyId/companyRole dans la réponse", async () => {
     const res = await request(app).post('/api/v1/auth/login').send({
       telephone: '780000001',
       password: 'password',
@@ -73,12 +73,12 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(res.body.user.companyRole).toBe('admin');
   });
 
-  it('bloque l’accès aux routes entreprise sans authentification', async () => {
+  it("bloque l'accès aux routes entreprise sans authentification", async () => {
     const res = await request(app).get('/api/v1/companies/me');
     expect(res.status).toBe(401);
   });
 
-  it('l’admin consulte sa propre entreprise', async () => {
+  it("l'admin consulte sa propre entreprise", async () => {
     const res = await request(app)
       .get('/api/v1/companies/me')
       .set('Authorization', `Bearer ${companyAAdminToken}`);
@@ -86,7 +86,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(res.body.id).toBe(companyAId);
   });
 
-  it('l’admin ajoute un membre avec un rôle commercial', async () => {
+  it("l'admin ajoute un membre avec un role commercial", async () => {
     const res = await request(app)
       .post('/api/v1/companies/members')
       .set('Authorization', `Bearer ${companyAAdminToken}`)
@@ -102,7 +102,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
     companyAMemberId = res.body.id;
   });
 
-  it('refuse à un rôle non-admin (commercial) de créer un membre', async () => {
+  it("refuse a un role non-admin (commercial) de creer un membre", async () => {
     const loginRes = await request(app).post('/api/v1/auth/login').send({
       telephone: '780000002',
       password: 'password',
@@ -116,7 +116,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(res.status).toBe(403);
   });
 
-  it('liste les membres de l’entreprise', async () => {
+  it("liste les membres de l'entreprise", async () => {
     const res = await request(app)
       .get('/api/v1/companies/members')
       .set('Authorization', `Bearer ${companyAAdminToken}`);
@@ -124,7 +124,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(res.body.length).toBe(2);
   });
 
-  it('crée une deuxième entreprise totalement indépendante', async () => {
+  it("cree une deuxieme entreprise totalement independante", async () => {
     const res = await request(app).post('/api/v1/companies/register').send({
       companyNom: 'Atelier B',
       nom: 'Fall',
@@ -138,7 +138,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(companyBId).not.toBe(companyAId);
   });
 
-  it('isole strictement les données : l’entreprise B ne voit pas les membres de l’entreprise A', async () => {
+  it("isolation : entreprise B ne voit pas les membres de entreprise A", async () => {
     const res = await request(app)
       .get('/api/v1/companies/members')
       .set('Authorization', `Bearer ${companyBAdminToken}`);
@@ -147,7 +147,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(res.body.every((m: any) => m.id !== companyAMemberId)).toBe(true);
   });
 
-  it('isole strictement les données : l’entreprise B ne peut pas modifier un membre de l’entreprise A', async () => {
+  it("isolation : entreprise B ne peut pas modifier un membre de entreprise A", async () => {
     const res = await request(app)
       .patch(`/api/v1/companies/members/${companyAMemberId}/role`)
       .set('Authorization', `Bearer ${companyBAdminToken}`)
@@ -155,7 +155,61 @@ describe('Organisation / Tenant (Naatalix)', () => {
     expect(res.status).toBe(404);
   });
 
-  it('un compte ModèlePro (client/artisan/admin) sans entreprise est rejeté sur les routes companies', async () => {
+  it("l'admin change le role d'un membre existant", async () => {
+    const res = await request(app)
+      .patch(`/api/v1/companies/members/${companyAMemberId}/role`)
+      .set('Authorization', `Bearer ${companyAAdminToken}`)
+      .send({ companyRole: 'finance' });
+    expect(res.status).toBe(200);
+    expect(res.body.companyRole).toBe('finance');
+  });
+
+  it("refuse un companyRole invalide lors du changement de role", async () => {
+    const res = await request(app)
+      .patch(`/api/v1/companies/members/${companyAMemberId}/role`)
+      .set('Authorization', `Bearer ${companyAAdminToken}`)
+      .send({ companyRole: 'super_hacker' });
+    expect(res.status).toBe(400);
+  });
+
+  it("l'admin retire un membre de l'entreprise", async () => {
+    const res = await request(app)
+      .delete(`/api/v1/companies/members/${companyAMemberId}`)
+      .set('Authorization', `Bearer ${companyAAdminToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/retiré/i);
+
+    const listRes = await request(app)
+      .get('/api/v1/companies/members')
+      .set('Authorization', `Bearer ${companyAAdminToken}`);
+    const stillMember = listRes.body.some((m: any) => m.id === companyAMemberId);
+    expect(stillMember).toBe(false);
+  });
+
+  it("refuse a un admin de se retirer lui-meme", async () => {
+    const membersRes = await request(app)
+      .get('/api/v1/companies/members')
+      .set('Authorization', `Bearer ${companyAAdminToken}`);
+    const adminId = membersRes.body[0].id;
+
+    const res = await request(app)
+      .delete(`/api/v1/companies/members/${adminId}`)
+      .set('Authorization', `Bearer ${companyAAdminToken}`);
+    expect(res.status).toBe(400);
+  });
+
+  it("le journal d'activite retourne les entrees de l'entreprise", async () => {
+    const res = await request(app)
+      .get('/api/v1/companies/me/activity-log')
+      .set('Authorization', `Bearer ${companyAAdminToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('data');
+    expect(res.body).toHaveProperty('total');
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.total).toBeGreaterThan(0);
+  });
+
+  it("un compte sans entreprise est rejeté sur les routes companies", async () => {
     const registerRes = await request(app).post('/api/v1/auth/register').send({
       nom: 'Client',
       prenom: 'Sans Entreprise',
@@ -177,7 +231,7 @@ describe('Organisation / Tenant (Naatalix)', () => {
 // persistant, pas besoin de Cloudinary pour ce cas d'usage). L'URL retournée doit être réutilisable
 // telle quelle par pdfService (qui fait un simple fetch() dessus pour l'incruster dans les PDF).
 describe('Logo entreprise (stockage local)', () => {
-  it('un admin peut téléverser le logo de son entreprise, l’URL remplace l’ancienne au second envoi', async () => {
+  it("l'admin peut televerser le logo, l'URL remplace l'ancienne au second envoi", async () => {
     const reg = await request(app).post('/api/v1/companies/register').send({
       companyNom: 'Atelier Logo', nom: 'Ba', prenom: 'Moussa', telephone: '780000005', password: 'password',
     });
@@ -201,7 +255,7 @@ describe('Logo entreprise (stockage local)', () => {
     expect(second.body.logoUrl).not.toBe(first.body.logoUrl);
   });
 
-  it('refuse sans fichier (400) et refuse à un membre non-admin (403)', async () => {
+  it("refuse sans fichier (400) et refuse a un membre non-admin (403)", async () => {
     const reg = await request(app).post('/api/v1/companies/register').send({
       companyNom: 'Atelier Logo 2', nom: 'Sy', prenom: 'Fatim', telephone: '780000006', password: 'password',
     });

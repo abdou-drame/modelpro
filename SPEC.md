@@ -138,18 +138,23 @@ Préfixe commun : `POST /api/v1`
 |---|---|---|
 | Profil artisan | `GET /artisans/me` | `GET /artisans/profile` |
 | Liste artisans publique | `GET /artisans` | `GET /artisans/search` |
-| Secret JWT | Variable d'env `.env` | Littéral hard-codé (à corriger avant prod) |
+| Secret JWT | Variable d'env `.env` | ✅ Corrigé — refus de démarrer sans `JWT_SECRET` |
 | Messagerie temps réel | "Chat en direct" (spec) | REST polling uniquement (pas de WebSocket) |
-| Expiration abonnement | Enforced automatiquement | Manuel / via paiement uniquement (V1) |
+| Expiration abonnement | Enforced automatiquement | ✅ Job quotidien — suspend automatiquement |
 
 ---
 
-## État du projet
+## État du projet (mis à jour 2026-12-02)
 
 | Composant | État |
 |---|---|
-| Backend API | Complet, testé (98 tests), prêt pour déploiement |
-| Base de données | Schéma finalisé |
-| Documentation API | Complète (`SPECIFICATIONS_FRONT_MOBILE.md`) |
-| Application mobile | **Non démarrée** |
-| Back-office web admin | Non démarré |
+| Backend API Naatalix (CRM/ERP) | ✅ Complet — 467/469 tests passants |
+| Backend API ModèlePro (marketplace) | ✅ Complet — production-ready |
+| Base de données | ✅ Schéma finalisé (PostgreSQL) |
+| Documentation API Naatalix | ✅ Complète (`API_NAATALIX.md`) |
+| Documentation API ModèlePro | ✅ Complète (`SPECIFICATIONS_FRONT_MOBILE.md`) |
+| CI/CD GitHub Actions | ✅ Corrigé (branche master, working-directory, type-check + build) |
+| Application mobile ModèlePro | En cours (React Native / Expo) |
+| Back-office web admin Naatalix | À démarrer |
+| Documentation OpenAPI/Swagger | ✅ En place —  (swagger-ui-express) |
+| SMS/WhatsApp | À faire — bloqué sur choix du prestataire |

@@ -1,8 +1,9 @@
 import { Response } from 'express';
-import { Op } from 'sequelize';
+import { Op, fn, col, literal } from 'sequelize';
 import { AuthenticatedRequest } from '../middlewares/authMiddleware';
 import sequelize from '../config/database';
 import { Product } from '../models/Product';
+import { StockItem } from '../models/StockItem';
 import { toCsv, sendCsv } from '../services/csvExportService';
 import { hasFeature, PLAN_FEATURE_KEYS } from '../services/subscriptionService';
 import { recordCompanyActivity } from '../services/auditService';
@@ -78,10 +79,28 @@ export const listProducts = async (req: AuthenticatedRequest, res: Response): Pr
       limit: Number(limit),
       offset,
       order: [['createdAt', 'DESC']],
+      include: [
+        {
+          model: StockItem,
+          as: 'stockItems',
+          where: { companyId },
+          required: false,
+          attributes: ['quantite'],
+        },
+      ],
+    });
+
+    // Agrège le stock total (tous sites confondus) sur chaque produit
+    const data = rows.map((p) => {
+      const plain = p.toJSON() as any;
+      const items: { quantite: number }[] = plain.stockItems || [];
+      const stockTotal = items.reduce((s: number, si: { quantite: number }) => s + (si.quantite || 0), 0);
+      delete plain.stockItems;
+      return { ...plain, stockTotal, enRupture: p.type === 'produit' && stockTotal <= 0 };
     });
 
     res.status(200).json({
-      data: rows,
+      data,
       total: count,
       page: Number(page),
       totalPages: Math.ceil(count / Number(limit)),

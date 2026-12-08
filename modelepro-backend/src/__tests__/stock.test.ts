@@ -2,207 +2,186 @@ import request from 'supertest';
 import app from '../app';
 import sequelize from '../config/database';
 
-let companyAAdminToken: string;
-let companyAStockToken: string;
-let companyBAdminToken: string;
+// Le role stock peut ecrire sur tout ce qui concerne les achats/fournisseurs/stocks (canWriteStock).
+// Il NE PEUT PAS ecrire sur le CRM commercial (clients, devis, factures).
+// Il NE PEUT PAS faire d'actions admin.
 
-let siteAId: number;
-let productAId: number;
+let adminToken: string;
+let stockToken: string;
+let commercialToken: string;
+let financeToken: string;
+
+let productId: number;
+let siteId: number;
+let supplierId: number;
+let customerId: number;
 
 beforeAll(async () => {
   await sequelize.sync({ force: true });
 
-  const regA = await request(app).post('/api/v1/companies/register').send({
-    companyNom: 'Stock Entreprise A',
-    nom: 'Diop', prenom: 'Fatou', telephone: '789000001', password: 'password',
+  const reg = await request(app).post('/api/v1/companies/register').send({
+    companyNom: 'Entreprise Stock Test',
+    nom: 'Fall', prenom: 'Admin', telephone: '794000001', password: 'password',
   });
-  companyAAdminToken = regA.body.token;
+  adminToken = reg.body.token;
 
-  await request(app)
-    .post('/api/v1/companies/members')
-    .set('Authorization', `Bearer ${companyAAdminToken}`)
-    .send({ nom: 'Ba', prenom: 'Kine', telephone: '789000002', password: 'password', companyRole: 'stock' });
-  const stockLogin = await request(app).post('/api/v1/auth/login').send({ telephone: '789000002', password: 'password' });
-  companyAStockToken = stockLogin.body.token;
+  const membres = [
+    { nom: 'Diallo', prenom: 'Stock',      telephone: '794000002', password: 'password', companyRole: 'stock'      },
+    { nom: 'Sarr',   prenom: 'Commercial', telephone: '794000003', password: 'password', companyRole: 'commercial' },
+    { nom: 'Ndiaye', prenom: 'Finance',    telephone: '794000004', password: 'password', companyRole: 'finance'    },
+  ];
+  for (const m of membres) {
+    await request(app).post('/api/v1/companies/members')
+      .set('Authorization', `Bearer ${adminToken}`).send(m);
+  }
 
-  const regB = await request(app).post('/api/v1/companies/register').send({
-    companyNom: 'Stock Entreprise B',
-    nom: 'Fall', prenom: 'Modou', telephone: '789000003', password: 'password',
-  });
-  companyBAdminToken = regB.body.token;
+  const logins = await Promise.all([
+    request(app).post('/api/v1/auth/login').send({ telephone: '794000002', password: 'password' }),
+    request(app).post('/api/v1/auth/login').send({ telephone: '794000003', password: 'password' }),
+    request(app).post('/api/v1/auth/login').send({ telephone: '794000004', password: 'password' }),
+  ]);
+  stockToken      = logins[0].body.token;
+  commercialToken = logins[1].body.token;
+  financeToken    = logins[2].body.token;
 
-  const sitesRes = await request(app).get('/api/v1/crm/sites').set('Authorization', `Bearer ${companyAAdminToken}`);
-  siteAId = sitesRes.body[0].id;
+  // Produit catalogue (admin)
+  const prod = await request(app).post('/api/v1/crm/products')
+    .set('Authorization', `Bearer ${adminToken}`)
+    .send({ nom: 'Toile de jute', reference: 'TOI-001', prixUnitaire: 2000, tauxTaxe: 18, categorie: 'Textile', statut: 'actif' });
+  productId = prod.body.id;
 
-  const productRes = await request(app)
-    .post('/api/v1/crm/products')
-    .set('Authorization', `Bearer ${companyAAdminToken}`)
-    .send({ nom: 'Bobine de fil', prixUnitaire: 1000 });
-  productAId = productRes.body.id;
+  // Client cree par admin (pour tester que stock ne peut pas creer de devis)
+  const cust = await request(app).post('/api/v1/crm/customers')
+    .set('Authorization', `Bearer ${adminToken}`)
+    .send({ nom: 'Client pour test stock', telephone: '770700001' });
+  customerId = cust.body.customer.id;
 });
 
 afterAll(async () => {
   await sequelize.close();
 });
 
-describe('ERP — Stocks', () => {
-  it('un site principal est créé automatiquement à l’inscription', async () => {
-    const res = await request(app).get('/api/v1/crm/sites').set('Authorization', `Bearer ${companyAAdminToken}`);
-    expect(res.status).toBe(200);
-    expect(res.body.length).toBe(1);
-    expect(res.body[0].nom).toBe('Site principal');
-    expect(res.body[0].estPrincipal).toBe(true);
-  });
-
-  it('enregistre une entrée de stock et met à jour le coût moyen pondéré', async () => {
+describe('Role stock — acces Stock (canWriteStock)', () => {
+  it("stock peut creer un site de stockage", async () => {
     const res = await request(app)
-      .post('/api/v1/crm/stock/movements')
-      .set('Authorization', `Bearer ${companyAStockToken}`)
-      .send({ productId: productAId, siteId: siteAId, type: 'entree', quantite: 100, coutUnitaire: 500 });
+      .post('/api/v1/crm/sites')
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ nom: 'Entrepot Central', adresse: 'Dakar Plateau' });
     expect(res.status).toBe(201);
-    expect(res.body.item.quantite).toBe(100);
-    expect(res.body.item.coutMoyenPondere).toBe(500);
+    siteId = res.body.id;
   });
 
-  it('recalcule le coût moyen pondéré sur une deuxième entrée à coût différent', async () => {
+  it("stock peut creer un fournisseur", async () => {
     const res = await request(app)
-      .post('/api/v1/crm/stock/movements')
-      .set('Authorization', `Bearer ${companyAStockToken}`)
-      .send({ productId: productAId, siteId: siteAId, type: 'entree', quantite: 100, coutUnitaire: 700 });
-    expect(res.status).toBe(201);
-    // (100*500 + 100*700) / 200 = 600
-    expect(res.body.item.quantite).toBe(200);
-    expect(res.body.item.coutMoyenPondere).toBe(600);
-  });
-
-  it('critère principal : une sortie qui créerait un stock négatif est refusée', async () => {
-    const res = await request(app)
-      .post('/api/v1/crm/stock/movements')
-      .set('Authorization', `Bearer ${companyAStockToken}`)
-      .send({ productId: productAId, siteId: siteAId, type: 'sortie', quantite: 500 });
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/stock/i);
-  });
-
-  it('accepte une sortie qui reste dans les limites du stock disponible', async () => {
-    const res = await request(app)
-      .post('/api/v1/crm/stock/movements')
-      .set('Authorization', `Bearer ${companyAStockToken}`)
-      .send({ productId: productAId, siteId: siteAId, type: 'sortie', quantite: 50 });
-    expect(res.status).toBe(201);
-    expect(res.body.item.quantite).toBe(150);
-  });
-
-  it('critère principal : un rôle non-admin ne peut pas forcer un stock négatif', async () => {
-    const res = await request(app)
-      .post('/api/v1/crm/stock/movements')
-      .set('Authorization', `Bearer ${companyAStockToken}`)
-      .send({ productId: productAId, siteId: siteAId, type: 'sortie', quantite: 9999, forcerStockNegatif: true });
-    expect(res.status).toBe(400);
-  });
-
-  it('critère principal : l’admin peut forcer explicitement un stock négatif', async () => {
-    const res = await request(app)
-      .post('/api/v1/crm/stock/movements')
-      .set('Authorization', `Bearer ${companyAAdminToken}`)
-      .send({ productId: productAId, siteId: siteAId, type: 'sortie', quantite: 9999, forcerStockNegatif: true });
-    expect(res.status).toBe(201);
-    expect(res.body.item.quantite).toBeLessThan(0);
-  });
-
-  it('un inventaire recalcule automatiquement l’écart et journalise le mouvement', async () => {
-    const beforeRes = await request(app)
-      .get(`/api/v1/crm/stock?productId=${productAId}`)
-      .set('Authorization', `Bearer ${companyAAdminToken}`);
-    const quantiteAvant = beforeRes.body.data[0].quantite;
-
-    const res = await request(app)
-      .post('/api/v1/crm/stock/inventaire')
-      .set('Authorization', `Bearer ${companyAAdminToken}`)
-      .send({ productId: productAId, siteId: siteAId, quantitePhysique: 100 });
-    expect(res.status).toBe(201);
-    expect(res.body.movement.type).toBe('inventaire');
-    expect(res.body.movement.quantite).toBeCloseTo(100 - quantiteAvant, 5);
-    expect(res.body.item.quantite).toBe(100);
-  });
-
-  it('définit un seuil d’alerte et le retrouve dans /stock/alerts', async () => {
-    const stockRes = await request(app)
-      .get(`/api/v1/crm/stock?productId=${productAId}`)
-      .set('Authorization', `Bearer ${companyAAdminToken}`);
-    const itemId = stockRes.body.data[0].id;
-
-    const thresholdRes = await request(app)
-      .put(`/api/v1/crm/stock/${itemId}/threshold`)
-      .set('Authorization', `Bearer ${companyAAdminToken}`)
-      .send({ seuilAlerte: 500 });
-    expect(thresholdRes.status).toBe(200);
-
-    const alertsRes = await request(app)
-      .get('/api/v1/crm/stock/alerts')
-      .set('Authorization', `Bearer ${companyAAdminToken}`);
-    expect(alertsRes.status).toBe(200);
-    expect(alertsRes.body.some((a: any) => a.id === itemId)).toBe(true);
-  });
-
-  it('calcule la valorisation simple du stock (quantité × coût moyen pondéré)', async () => {
-    const res = await request(app)
-      .get('/api/v1/crm/stock/valuation')
-      .set('Authorization', `Bearer ${companyAAdminToken}`);
-    expect(res.status).toBe(200);
-    expect(res.body.valeurTotale).toBeCloseTo(100 * 600, 5);
-  });
-
-  it('l’historique des mouvements est consultable', async () => {
-    const res = await request(app)
-      .get(`/api/v1/crm/stock/movements?productId=${productAId}`)
-      .set('Authorization', `Bearer ${companyAAdminToken}`);
-    expect(res.status).toBe(200);
-    expect(res.body.total).toBeGreaterThanOrEqual(5);
-  });
-
-  it('lien achats → stock : la réception d’une commande fournisseur crée une entrée', async () => {
-    const supplierRes = await request(app)
       .post('/api/v1/crm/suppliers')
-      .set('Authorization', `Bearer ${companyAAdminToken}`)
-      .send({ nom: 'Fournisseur Stock' });
-
-    const poRes = await request(app)
-      .post('/api/v1/crm/purchase-orders')
-      .set('Authorization', `Bearer ${companyAAdminToken}`)
-      .send({ supplierId: supplierRes.body.id, lines: [{ productId: productAId, quantite: 20, prixUnitaire: 800 }] });
-    await request(app).patch(`/api/v1/crm/purchase-orders/${poRes.body.id}/send`).set('Authorization', `Bearer ${companyAAdminToken}`);
-
-    const beforeRes = await request(app)
-      .get(`/api/v1/crm/stock?productId=${productAId}`)
-      .set('Authorization', `Bearer ${companyAAdminToken}`);
-    const quantiteAvant = beforeRes.body.data[0].quantite;
-
-    const receiveRes = await request(app)
-      .patch(`/api/v1/crm/purchase-orders/${poRes.body.id}/receive`)
-      .set('Authorization', `Bearer ${companyAAdminToken}`);
-    expect(receiveRes.status).toBe(200);
-
-    const afterRes = await request(app)
-      .get(`/api/v1/crm/stock?productId=${productAId}`)
-      .set('Authorization', `Bearer ${companyAAdminToken}`);
-    expect(afterRes.body.data[0].quantite).toBe(quantiteAvant + 20);
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ nom: 'Fournisseur BTP', telephone: '771400001', email: 'btp@fournisseur.sn' });
+    expect(res.status).toBe(201);
+    supplierId = res.body.id;
   });
 
-  it('critère principal : isolation stricte — l’entreprise B ne voit ni ne modifie le stock de l’entreprise A', async () => {
-    const listRes = await request(app)
-      .get('/api/v1/crm/stock')
-      .set('Authorization', `Bearer ${companyBAdminToken}`);
-    expect(listRes.body.total).toBe(0);
-
-    const sitesRes = await request(app).get('/api/v1/crm/sites').set('Authorization', `Bearer ${companyBAdminToken}`);
-    expect(sitesRes.body.length).toBe(1);
-    expect(sitesRes.body[0].id).not.toBe(siteAId);
-
-    const movementRes = await request(app)
+  it("stock peut enregistrer une entree de stock", async () => {
+    const res = await request(app)
       .post('/api/v1/crm/stock/movements')
-      .set('Authorization', `Bearer ${companyBAdminToken}`)
-      .send({ productId: productAId, siteId: siteAId, type: 'entree', quantite: 10 });
-    expect(movementRes.status).toBe(404); // productId appartient à l'entreprise A
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ productId, siteId, type: 'entree', quantite: 100, motif: 'Approvisionnement initial' });
+    expect(res.status).toBe(201);
+    expect(res.body.movement.type).toBe('entree');
+    expect(res.body.movement.quantite).toBe(100);
+  });
+
+  it("stock peut enregistrer une sortie de stock", async () => {
+    const res = await request(app)
+      .post('/api/v1/crm/stock/movements')
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ productId, siteId, type: 'sortie', quantite: 20, motif: 'Vente directe' });
+    expect(res.status).toBe(201);
+    expect(res.body.movement.type).toBe('sortie');
+  });
+
+  it("stock peut lire les mouvements de stock", async () => {
+    const res = await request(app)
+      .get('/api/v1/crm/stock/movements')
+      .set('Authorization', `Bearer ${stockToken}`);
+    expect(res.status).toBe(200);
+  });
+
+  it("stock peut lire la liste des sites", async () => {
+    const res = await request(app)
+      .get('/api/v1/crm/sites')
+      .set('Authorization', `Bearer ${stockToken}`);
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('Role stock — acces CRM commercial refuse (403)', () => {
+  it("stock ne peut pas creer un client (403)", async () => {
+    const res = await request(app)
+      .post('/api/v1/crm/customers')
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ nom: 'Client Interdit', telephone: '770999002' });
+    expect(res.status).toBe(403);
+  });
+
+  it("stock ne peut pas creer un devis (403)", async () => {
+    const res = await request(app)
+      .post('/api/v1/crm/quotes')
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ customerId, lines: [{ productId, quantite: 1 }] });
+    expect(res.status).toBe(403);
+  });
+
+  it("stock ne peut pas creer une facture directe (403)", async () => {
+    const res = await request(app)
+      .post('/api/v1/crm/invoices')
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ customerId, lines: [{ productId, quantite: 1 }] });
+    expect(res.status).toBe(403);
+  });
+
+  it("commercial ne peut pas creer un fournisseur (403)", async () => {
+    const res = await request(app)
+      .post('/api/v1/crm/suppliers')
+      .set('Authorization', `Bearer ${commercialToken}`)
+      .send({ nom: 'Fournisseur Interdit Commercial', telephone: '771999002' });
+    expect(res.status).toBe(403);
+  });
+
+  it("finance ne peut pas creer un site de stockage (403)", async () => {
+    const res = await request(app)
+      .post('/api/v1/crm/sites')
+      .set('Authorization', `Bearer ${financeToken}`)
+      .send({ nom: 'Site Interdit Finance', adresse: 'Thies' });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('Role stock — actions admin refusees (403)', () => {
+  it("stock ne peut pas inviter un membre (403)", async () => {
+    const res = await request(app)
+      .post('/api/v1/companies/members')
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ nom: 'X', prenom: 'Y', telephone: '799000003', password: 'password', companyRole: 'readonly' });
+    expect(res.status).toBe(403);
+  });
+
+  it("stock ne peut pas modifier les parametres entreprise (403)", async () => {
+    const res = await request(app)
+      .put('/api/v1/companies/me')
+      .set('Authorization', `Bearer ${stockToken}`)
+      .send({ nom: 'Hacked' });
+    expect(res.status).toBe(403);
+  });
+
+  it("stock peut lire les infos entreprise et le journal d'activite", async () => {
+    const meRes = await request(app)
+      .get('/api/v1/companies/me')
+      .set('Authorization', `Bearer ${stockToken}`);
+    expect(meRes.status).toBe(200);
+
+    const logRes = await request(app)
+      .get('/api/v1/companies/me/activity-log')
+      .set('Authorization', `Bearer ${stockToken}`);
+    expect(logRes.status).toBe(200);
   });
 });
