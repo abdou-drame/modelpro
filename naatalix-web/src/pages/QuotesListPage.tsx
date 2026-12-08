@@ -68,31 +68,49 @@ export default function QuotesListPage() {
   const nbEnAttente = quotes.filter((q) => q.statut === 'envoye').length
   const totalVol   = quotes.reduce((s, q) => s + q.totalTTC, 0)
 
+  const handleExport = async () => {
+    try {
+      const res = await quotesApi.export()
+      const url = URL.createObjectURL(res.data as Blob)
+      const a = document.createElement('a'); a.href = url; a.download = 'devis.csv'; a.click()
+      URL.revokeObjectURL(url)
+    } catch { alert('Erreur lors de l\'export.') }
+  }
+
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .qt-row:hover { background: #f8fafc; }
         .qt-row { transition: background 0.12s; cursor: pointer; }
-        .filter-pill { transition: all 0.15s; border: none; cursor: pointer; }
+        .filter-pill { transition: all 0.15s; border: none; cursor: pointer; flex-shrink: 0; }
+        .qt-new-btn { display:inline-flex; align-items:center; gap:6px; padding:9px 18px; border-radius:10px; border:none; background:var(--color-primary); color:#fff; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+        .qt-filter-group { overflow-x:auto; scrollbar-width:none; }
+        .qt-filter-group::-webkit-scrollbar { display:none; }
         @media(max-width:640px) { .qt-table-wrap { display:none; } .qt-cards { display:flex !important; } }
+        @media(max-width:480px) { .qt-new-btn { width:100%; justify-content:center; } }
       `}</style>
 
       {/* Page header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b' }}>Devis</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>Devis</h1>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
             {nbTotal} devis · {fmtFCFA(totalVol)} de volume total
           </p>
         </div>
-        {canWriteCommercial && (
-          <button
-            onClick={() => navigate('/erp/quotes/new')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Nouveau devis
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button onClick={handleExport}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Exporter CSV
           </button>
-        )}
+          {canWriteCommercial && (
+            <button onClick={() => navigate('/erp/quotes/new')} className="qt-new-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Nouveau devis
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Stat cards */}
@@ -121,7 +139,7 @@ export default function QuotesListPage() {
 
       {/* Filters + search */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
-        <div style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
+        <div className="qt-filter-group" style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
           {FILTERS.map((f) => (
             <button key={f.id} className="filter-pill"
               onClick={() => setFilter(f.id)}

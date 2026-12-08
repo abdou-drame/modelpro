@@ -33,13 +33,24 @@ export default function SuppliersListPage() {
   const nbActifs = suppliers.filter((s) => s.statut === 'actif').length
   const nbInactifs = suppliers.filter((s) => s.statut === 'inactif').length
 
+  const handleExport = async () => {
+    try {
+      const res = await suppliersApi.export()
+      const url = URL.createObjectURL(res.data as Blob)
+      const a = document.createElement('a'); a.href = url; a.download = 'fournisseurs.csv'; a.click()
+      URL.revokeObjectURL(url)
+    } catch { alert('Erreur lors de l\'export.') }
+  }
+
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .sup-row:hover { background: #f8fafc; cursor: pointer; }
         .sup-row { transition: background 0.12s; }
         .sup-input { width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid #e2e8f0; background: #fff; font-size: 13px; color: #334155; outline: none; box-sizing: border-box; font-family: inherit; transition: border-color 0.15s; }
         .sup-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent); }
+        .sup-new-btn { display:inline-flex; align-items:center; gap:6px; padding:9px 18px; border-radius:10px; border:none; background:var(--color-primary); color:#fff; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+        @media(max-width:480px) { .sup-new-btn { width:100%; justify-content:center; } }
         @media(max-width:640px) { .sup-table-wrap { display:none; } .sup-cards { display:flex !important; } }
       `}</style>
 
@@ -47,22 +58,26 @@ export default function SuppliersListPage() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b' }}>Fournisseurs</h1>
+            <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>Fournisseurs</h1>
             <span style={{ padding: '3px 10px', borderRadius: '100px', fontSize: '10px', fontWeight: 700, background: '#fef9c3', color: '#d97706' }}>Pro+</span>
           </div>
           <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8' }}>
             {nbTotal} fournisseur{nbTotal > 1 ? 's' : ''} · {nbActifs} actif{nbActifs > 1 ? 's' : ''}
           </p>
         </div>
-        {canWriteStock && (
-          <button
-            type="button"
-            onClick={() => navigate('/suppliers/new')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Nouveau fournisseur
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button onClick={handleExport}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Exporter CSV
           </button>
-        )}
+          {canWriteStock && (
+            <button type="button" onClick={() => navigate('/suppliers/new')} className="sup-new-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Nouveau fournisseur
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Stat cards */}
@@ -88,7 +103,7 @@ export default function SuppliersListPage() {
       </div>
 
       {/* Search */}
-      <div style={{ position: 'relative', marginBottom: '14px', maxWidth: '360px' }}>
+      <div style={{ position: 'relative', marginBottom: '14px', maxWidth: '360px', width: '100%' }}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input
           type="search"

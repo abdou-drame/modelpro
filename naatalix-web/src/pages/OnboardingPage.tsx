@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
+import { companyApi } from '@/lib/api'
 
 const TOTAL_STEPS = 5
 
@@ -304,6 +305,7 @@ export default function OnboardingPage() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const company = useAuthStore((s) => s.company)
+  const refreshUser = useAuthStore((s) => s.refreshUser)
 
   const [step, setStep] = useState(0)
   const [direction, setDirection] = useState(1)
@@ -334,12 +336,20 @@ export default function OnboardingPage() {
   function back() {
     if (step > 0) changeStep(step - 1, -1)
   }
+  async function markOnboarded() {
+    try {
+      await companyApi.updateProfile({ hasSeenOnboarding: true })
+      refreshUser({ hasSeenOnboarding: true })
+    } catch {
+      // non-bloquant
+    }
+  }
   function skip() {
-    localStorage.setItem('naatalix_onboarded', '1')
+    markOnboarded()
     navigate('/dashboard', { replace: true })
   }
   function complete(to = '/dashboard') {
-    localStorage.setItem('naatalix_onboarded', '1')
+    markOnboarded()
     navigate(to, { replace: true })
   }
 
@@ -370,15 +380,8 @@ export default function OnboardingPage() {
 
         {/* Logo */}
         <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
-              <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div>
-            <div style={{ color: '#fff', fontWeight: 700, fontSize: '17px', lineHeight: 1 }}>Naatalix</div>
-            <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', marginTop: '2px' }}>par ATAABA</div>
-          </div>
+          <img src="/logo.png" alt="Naatalix" style={{ height: '44px', width: 'auto' }} />
+          <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px' }}>par ATAABA</div>
         </div>
 
         {/* Step info */}
@@ -424,8 +427,7 @@ export default function OnboardingPage() {
         {/* Top bar */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px' }}>
           <div className="lg:hidden" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontWeight: 700, color: 'var(--color-primary)' }}>Naatalix</span>
-            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>par ATAABA</span>
+            <img src="/logo.png" alt="Naatalix" style={{ height: '28px', width: 'auto' }} />
           </div>
           <div className="hidden lg:block" />
           {!isLast && (

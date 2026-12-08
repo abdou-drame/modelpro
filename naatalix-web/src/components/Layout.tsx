@@ -44,14 +44,14 @@ function Breadcrumb() {
   }))
 
   return (
-    <nav style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px' }}>
+    <nav style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', minWidth: 0, overflow: 'hidden' }}>
       {crumbs.map((c, i) => (
-        <span key={i} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          {i > 0 && <span style={{ color: 'var(--color-text-muted)' }}>/</span>}
+        <span key={i} style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: c.isLast ? 1 : 0, minWidth: c.isLast ? 0 : undefined }}>
+          {i > 0 && <span style={{ color: 'var(--color-text-muted)', flexShrink: 0 }}>/</span>}
           {c.isLast ? (
-            <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{c.label}</span>
+            <span style={{ fontWeight: 600, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</span>
           ) : (
-            <Link to={c.path} style={{ color: 'var(--color-text-muted)', textDecoration: 'none' }}
+            <Link to={c.path} style={{ color: 'var(--color-text-muted)', textDecoration: 'none', whiteSpace: 'nowrap' }}
               onMouseEnter={(e) => ((e.target as HTMLAnchorElement).style.textDecoration = 'underline')}
               onMouseLeave={(e) => ((e.target as HTMLAnchorElement).style.textDecoration = 'none')}>
               {c.label}
@@ -68,6 +68,7 @@ const NOTIF_TYPE_COLOR: Record<string, { bg: string; color: string }> = {
   stock_alert:  { bg: '#fee2e2', color: '#dc2626' },
   invoice:      { bg: '#dbeafe', color: '#1d4ed8' },
   payment:      { bg: '#dcfce7', color: '#15803d' },
+  paiement:     { bg: '#dcfce7', color: '#15803d' },
   task:         { bg: '#fef9c3', color: '#b45309' },
   default:      { bg: '#f1f5f9', color: '#475569' },
 }
@@ -241,7 +242,7 @@ function ProfileDropdown() {
           {initials}
         </div>
         {/* Name */}
-        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span className="profile-name" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {firstName || fullName}
         </span>
         {/* Chevron */}
@@ -289,21 +290,21 @@ function ProfileDropdown() {
           {/* Links */}
           <div style={{ padding: '6px' }}>
             {[
-              { label: 'Paramètres du compte', href: '/settings', icon: (
+              { label: 'Paramètres du compte', to: '/settings', icon: (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               )},
-              { label: 'Support', href: '/support', icon: (
+              { label: 'Support', to: '/support', icon: (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
               )},
             ].map((item) => (
-              <a key={item.href} href={item.href}
+              <Link key={item.to} to={item.to}
                 onClick={() => setOpen(false)}
                 style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '8px', fontSize: '13px', color: 'var(--color-text)', textDecoration: 'none', transition: 'background 0.12s' }}
                 onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.background = 'var(--color-surface-low)')}
                 onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.background = 'transparent')}>
                 <span style={{ color: 'var(--color-text-muted)', display: 'flex' }}>{item.icon}</span>
                 {item.label}
-              </a>
+              </Link>
             ))}
           </div>
 
@@ -327,15 +328,31 @@ function ProfileDropdown() {
 }
 
 /* ── Trial banner ────────────────────────────────────────────────────────────── */
+const TRIAL_DISMISS_KEY = `trial_banner_dismissed_${new Date().toDateString()}`
+
 function TrialBanner() {
   const { isTrialing, isExpired, daysLeftInTrial } = usePermissions()
+  const [dismissed, setDismissed] = useState(() => !!localStorage.getItem(TRIAL_DISMISS_KEY))
+
+  function dismiss() {
+    localStorage.setItem(TRIAL_DISMISS_KEY, '1')
+    setDismissed(true)
+  }
+
+  if (dismissed) return null
+
   if (isExpired) {
     return (
       <div style={{ width: '100%', padding: '10px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', background: 'var(--color-danger-bg)', color: 'var(--color-danger-text)', fontSize: '13px' }}>
         <span style={{ fontWeight: 500 }}>Votre abonnement a expiré — espace en lecture seule.</span>
-        <Link to="/settings?tab=subscription" style={{ flexShrink: 0, padding: '4px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, color: '#fff', background: 'var(--color-danger)', textDecoration: 'none' }}>
-          Renouveler
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          <Link to="/settings?tab=subscription" style={{ padding: '4px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, color: '#fff', background: 'var(--color-danger)', textDecoration: 'none' }}>
+            Renouveler
+          </Link>
+          <button onClick={dismiss} title="Fermer" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', opacity: 0.6, display: 'flex', alignItems: 'center', padding: '2px' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
       </div>
     )
   }
@@ -347,9 +364,14 @@ function TrialBanner() {
           {daysLeftInTrial === 0 ? "Votre essai se termine aujourd'hui." : `Essai gratuit — ${daysLeftInTrial} jour${daysLeftInTrial > 1 ? 's' : ''} restant${daysLeftInTrial > 1 ? 's' : ''}.`}
           {' '}Accès Business complet pendant toute la période.
         </span>
-        <Link to="/settings?tab=subscription" style={{ flexShrink: 0, padding: '4px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, color: '#fff', background: 'var(--color-primary)', textDecoration: 'none' }}>
-          Choisir un plan
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          <Link to="/settings?tab=subscription" style={{ padding: '4px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, color: '#fff', background: 'var(--color-primary)', textDecoration: 'none' }}>
+            Choisir un plan
+          </Link>
+          <button onClick={dismiss} title="J'ai compris" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', opacity: 0.6, display: 'flex', alignItems: 'center', padding: '2px' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
       </div>
     )
   }
@@ -384,6 +406,7 @@ export default function Layout() {
       <div className="layout-main-content"
         style={{
           flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0,
+          height: '100vh', overflow: 'hidden',
           marginLeft: sidebarCollapsed ? 'var(--sidebar-width-collapsed)' : 'var(--sidebar-width)',
           transition: 'margin-left 0.2s',
         }}
@@ -393,8 +416,8 @@ export default function Layout() {
         {/* ── Top header ──────────────────────────────────────────────────── */}
         <header style={{
           position: 'sticky', top: 0, zIndex: 30,
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '0 24px', height: '56px', flexShrink: 0,
+          display: 'flex', alignItems: 'center', gap: '8px',
+          padding: '0 clamp(12px,2.5vw,24px)', height: '56px', flexShrink: 0,
           background: 'var(--color-surface)',
           borderBottom: '1px solid var(--color-border)',
         }}>
@@ -406,20 +429,25 @@ export default function Layout() {
               <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
             </svg>
           </button>
-          <style>{`@media(max-width:1023px){.layout-hamburger{display:flex!important;}}`}</style>
+          <style>{`
+            @media(max-width:1023px){.layout-hamburger{display:flex!important;}}
+            @media(max-width:640px){.profile-name{display:none!important;}}
+          `}</style>
 
-          {/* Left: breadcrumb */}
-          <Breadcrumb />
+          {/* Left: breadcrumb — flex:1 so it shrinks before the right panel */}
+          <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+            <Breadcrumb />
+          </div>
 
           {/* Right: notifications + profile */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             <NotificationBell />
             <ProfileDropdown />
           </div>
         </header>
 
         {/* ── Page content ─────────────────────────────────────────────────── */}
-        <main style={{ flex: 1, padding: '0' }}>
+        <main style={{ flex: 1, padding: '0', overflowY: 'auto', minHeight: 0 }}>
           <Outlet />
         </main>
       </div>

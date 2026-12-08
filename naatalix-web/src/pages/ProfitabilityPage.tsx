@@ -1,81 +1,101 @@
 import { useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import UpgradePrompt from '@/components/UpgradePrompt'
 import { useQuery } from '@tanstack/react-query'
 import { profitabilityApi } from '@/lib/api'
-import type { FinancialHealthScore } from '@/lib/api'
+import type { FinancialHealthScore, FinancialHealthDetail } from '@/lib/api'
 import { usePermissions } from '@/hooks/usePermissions'
+import {
+  ChartBar, TrendUp, TrendDown, Warning, ShieldCheck,
+  ClockCounterClockwise, ArrowRight,
+} from '@phosphor-icons/react'
 
-const APPRECIATION_COLOR: Record<string, string> = {
-  Excellente:   'text-success-text',
-  Bonne:        'text-success-text',
-  Satisfaisante:'text-primary',
-  Fragile:      'text-warning-text',
-  Critique:     'text-danger-text',
-}
-
-const APPRECIATION_BG: Record<string, string> = {
-  Excellente:   'bg-success-container',
-  Bonne:        'bg-success-container',
-  Satisfaisante:'bg-primary-container',
-  Fragile:      'bg-warning-container',
-  Critique:     'bg-danger-container',
-}
-
-const SCORE_DIMENSIONS = [
-  { key: 'scoreRentabilite',    label: 'Rentabilité' },
-  { key: 'scoreLiquidite',      label: 'Liquidité' },
-  { key: 'scoreCreances',       label: 'Créances' },
-  { key: 'scorePerformanceCa',  label: 'Performance CA' },
-  { key: 'scoreStocks',         label: 'Stocks' },
-  { key: 'scoreDettes',         label: 'Dettes' },
-] as const
-
-function ScoreBar({ value }: { value: number }) {
-  const pct = Math.min(100, Math.max(0, Math.round(value)))
-  const color =
-    pct >= 70 ? 'bg-success-text' :
-    pct >= 40 ? 'bg-warning-text' :
-    'bg-danger-text'
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex-1 h-2 rounded-full bg-surface-container">
-        <div
-          className={`h-2 rounded-full transition-all ${color}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="tabular-nums text-sm font-semibold w-10 text-right">{pct}/100</span>
-    </div>
-  )
-}
-
+// ── Helpers ──────────────────────────────────────────────────────────────────
 type Periode = 'mois' | 'trimestre' | 'annee'
 
-function CircularGauge({ score, color }: { score: number; color: string }) {
+const SCORE_DIMENSIONS = [
+  { dim: 'Rentabilité et marges',                label: 'Rentabilité',    icon: TrendUp },
+  { dim: 'Liquidité et trésorerie',              label: 'Liquidité',      icon: ChartBar },
+  { dim: 'Créances clients',                     label: 'Créances',       icon: TrendDown },
+  { dim: "Performance du chiffre d'affaires",    label: 'Performance CA', icon: TrendUp },
+  { dim: 'Gestion des stocks',                   label: 'Stocks',         icon: ChartBar },
+  { dim: 'Dettes et fournisseurs',               label: 'Dettes',         icon: Warning },
+] as const
+
+function getDimNote(details: FinancialHealthDetail[], dim: string): number {
+  return Math.round(details.find((d) => d.dimension === dim)?.note ?? 0)
+}
+
+function scoreColor(v: number) {
+  if (v >= 85) return '#0d9488'
+  if (v >= 70) return '#15803d'
+  if (v >= 40) return '#b45309'
+  return '#dc2626'
+}
+function scoreBg(v: number) {
+  if (v >= 70) return { bg: '#dcfce7', color: '#15803d' }
+  if (v >= 40) return { bg: '#fef9c3', color: '#b45309' }
+  return { bg: '#fee2e2', color: '#dc2626' }
+}
+function appreciationStyle(label: string): { bg: string; color: string } {
+  if (label.startsWith('Excellente')) return { bg: '#dcfce7', color: '#15803d' }
+  if (label.startsWith('Bonne'))      return { bg: '#dcfce7', color: '#15803d' }
+  if (label.startsWith('Situation financière satisfaisante')) return { bg: '#dbeafe', color: '#1d4ed8' }
+  if (label.startsWith('Situation financière fragile'))      return { bg: '#fef9c3', color: '#b45309' }
+  return { bg: '#fee2e2', color: '#dc2626' }
+}
+
+// ── Circular gauge ────────────────────────────────────────────────────────────
+function CircularGauge({ score }: { score: number | null | undefined }) {
   const r = 52
   const c = 2 * Math.PI * r
-  const offset = c * (1 - Math.min(100, Math.max(0, score)) / 100)
+  const pct = Math.min(100, Math.max(0, Number(score) || 0))
+  const offset = c * (1 - pct / 100)
+  const col = scoreColor(pct)
   return (
-    <div className="relative w-36 h-36 flex items-center justify-center">
-      <svg className="w-36 h-36 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="currentColor" strokeWidth="10" className="text-surface-container" />
-        <circle cx="60" cy="60" r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={offset} />
+    <div style={{ position: 'relative', width: '144px', height: '144px', flexShrink: 0 }}>
+      <svg width="144" height="144" viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)' }} aria-hidden>
+        <circle cx="60" cy="60" r={r} fill="none" stroke="#e9edf5" strokeWidth="10" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke={col} strokeWidth="10"
+          strokeLinecap="round" strokeDasharray={String(c)} strokeDashoffset={String(offset)}
+          style={{ transition: 'stroke-dashoffset 0.6s ease' }} />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-4xl font-black tabular-nums">{Math.round(score)}</span>
-        <span className="text-[11px] font-medium text-on-surface-variant">/100</span>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        <span style={{ fontSize: '36px', fontWeight: 900, color: col, lineHeight: 1, fontFamily: 'monospace' }}>{Math.round(pct)}</span>
+        <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>/100</span>
       </div>
     </div>
   )
 }
 
+// ── Score bar ─────────────────────────────────────────────────────────────────
+function ScoreBar({ value }: { value: number | null | undefined }) {
+  const pct = Math.min(100, Math.max(0, Math.round(Number(value) || 0)))
+  const col = scoreColor(pct)
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <div style={{ flex: 1, height: '8px', borderRadius: '100px', background: '#e9edf5', overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', borderRadius: '100px', background: col, transition: 'width 0.5s ease' }} />
+      </div>
+      <span style={{ fontSize: '12px', fontWeight: 700, color: col, minWidth: '44px', textAlign: 'right', fontFamily: 'monospace' }}>{pct}/100</span>
+    </div>
+  )
+}
+
+// ── Shared styles ─────────────────────────────────────────────────────────────
+const card: React.CSSProperties = { background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }
+const kpiCard: React.CSSProperties = { background: '#fff', border: '1px solid #e9edf5', borderRadius: '14px', padding: '16px 20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)', display: 'flex', flexDirection: 'column', gap: '6px' }
+const sectionLabel: React.CSSProperties = { margin: '0 0 16px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }
+
+const btnOutline: React.CSSProperties = { padding: '9px 20px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '13px', fontWeight: 600, color: '#64748b', cursor: 'pointer' }
+
+// ── Main page ─────────────────────────────────────────────────────────────────
 export default function ProfitabilityPage() {
   const { isPro } = usePermissions()
   const navigate = useNavigate()
   const [periode, setPeriode] = useState<Periode>('mois')
 
-  if (!isPro) return <Navigate to="/dashboard" replace />
+  if (!isPro) return <UpgradePrompt feature="Santé financière" description="Calculez votre score de santé financière, analysez vos indicateurs clés et suivez l'évolution de votre performance sur plusieurs périodes." />
 
   const { data: scoreData, isLoading } = useQuery({
     queryKey: ['profitability-score', periode],
@@ -84,137 +104,202 @@ export default function ProfitabilityPage() {
 
   const { data: histData } = useQuery({
     queryKey: ['profitability-history'],
-    queryFn: () => profitabilityApi.getScoreHistory().then((r) => r.data as FinancialHealthScore[]),
+    queryFn: () => profitabilityApi.getScoreHistory().then((r) => r.data),
   })
 
-  const history: FinancialHealthScore[] = Array.isArray(histData) ? histData : []
+  type HistEntry = { mois: string; score: number; details: FinancialHealthDetail[] }
+  const history: HistEntry[] = Array.isArray(histData) ? histData : ((histData as any)?.data ?? [])
 
   return (
-    <div className="min-h-screen bg-background text-on-surface flex flex-col font-sans">
-      <header className="bg-surface-container-lowest border-b border-outline-variant px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <a href="/dashboard" className="text-xs text-primary hover:underline mr-1">← Dashboard</a>
-          <h1 className="text-xl font-semibold">Score de Santé Financière</h1>
-          <span className="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container text-[11px] font-semibold">
-            Pro+
-          </span>
-        </div>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)' }}>
+      <style>{`
+        .pf-tab:hover { background: #e9edf5; }
+        .pf-tab-active { background: #fff !important; color: var(--color-primary) !important; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        .pf-dim-card:hover { border-color: var(--color-primary) !important; transform: translateY(-1px); }
+        .pf-hist-row:hover { background: #f8fafc; }
+        @media(max-width:640px) { .pf-kpi-grid { grid-template-columns: repeat(2,1fr) !important; } }
+        @media(max-width:480px) { .pf-kpi-grid { grid-template-columns: 1fr !important; } }
+      `}</style>
 
-        <div
-          role="tablist"
-          aria-label="Période d'analyse"
-          className="flex p-1 rounded-lg bg-surface-container-low border border-outline-variant gap-1"
-        >
-          {(['mois', 'trimestre', 'annee'] as const).map((p) => (
-            <button
-              key={p}
-              role="tab"
-              aria-selected={periode === p}
-              onClick={() => setPeriode(p)}
-              className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
-                periode === p
-                  ? 'bg-surface-container-lowest text-primary shadow-sm'
-                  : 'text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              {p === 'mois' ? 'Ce mois' : p === 'trimestre' ? 'Trimestre' : 'Année'}
+      {/* Header */}
+      <div style={{ padding: 'clamp(14px,3vw,20px) clamp(12px,3vw,24px) 0', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
+              <ShieldCheck size={22} weight="fill" color="var(--color-primary)" />
+              <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>Santé financière</h1>
+              <span style={{ padding: '2px 10px', borderRadius: '100px', fontSize: '10px', fontWeight: 700, background: '#fef9c3', color: '#b45309' }}>Pro+</span>
+            </div>
+            <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8' }}>Score ATAABA calculé à partir de vos données ERP & Stock</p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {/* Période toggle */}
+            <div style={{ display: 'flex', gap: '4px', background: '#f1f5f9', borderRadius: '10px', padding: '4px' }}>
+              {(['mois', 'trimestre', 'annee'] as const).map((p) => (
+                <button key={p} className={`pf-tab${periode === p ? ' pf-tab-active' : ''}`}
+                  onClick={() => setPeriode(p)}
+                  style={{ padding: '6px 12px', borderRadius: '7px', border: 'none', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', background: 'transparent', transition: 'all 0.15s' }}>
+                  {p === 'mois' ? 'Ce mois' : p === 'trimestre' ? 'Trimestre' : 'Année'}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => navigate('/profitability/simulations')}
+              style={{ ...btnOutline, display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', fontSize: '12px' }}>
+              Simulations <ArrowRight size={13} weight="bold" />
             </button>
-          ))}
+          </div>
         </div>
-      </header>
+      </div>
 
-      <main className="flex-1 p-4 lg:p-6 flex flex-col gap-6 max-w-5xl w-full mx-auto">
-        {/* Lien vers les simulations */}
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-on-surface-variant">Score calculé à partir de vos données ERP & Stock</p>
-          <button onClick={() => navigate('/profitability/simulations')} className="text-xs text-primary hover:underline font-medium">
-            Simulations de rentabilité →
-          </button>
-        </div>
+      <div style={{ padding: '0 clamp(12px,3vw,24px) clamp(12px,3vw,24px)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
         {isLoading ? (
-          <div className="p-16 text-center text-sm text-on-surface-variant">Calcul en cours…</div>
+          /* Skeleton */
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {[80, 200, 280].map((h) => (
+              <div key={h} style={{ height: `${h}px`, borderRadius: '16px', background: 'linear-gradient(90deg,#f1f5f9 25%,#e9edf5 50%,#f1f5f9 75%)', backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite', border: '1px solid #e9edf5' }} />
+            ))}
+            <style>{`@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}`}</style>
+          </div>
         ) : !scoreData ? (
-          <div className="card p-8 text-center flex flex-col items-center gap-3">
-            <p className="text-sm font-semibold">Données insuffisantes</p>
-            <p className="text-xs text-outline max-w-sm">
-              Enregistrez des transactions (factures, achats) pour que le score de santé soit calculé.
-            </p>
+          /* Empty state */
+          <div style={{ ...card, padding: '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
+            <div style={{ width: '64px', height: '64px', borderRadius: '20px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <ShieldCheck size={32} color="#94a3b8" />
+            </div>
+            <div>
+              <p style={{ margin: '0 0 6px', fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>Données insuffisantes</p>
+              <p style={{ margin: 0, fontSize: '13px', color: '#94a3b8', maxWidth: '360px' }}>
+                Enregistrez des transactions (factures, achats) pour que le score de santé soit calculé automatiquement.
+              </p>
+            </div>
           </div>
         ) : (
           <>
-            {/* Score global — jauge circulaire */}
+            {/* ── Hero : score global ── */}
             {(() => {
-              const gaugeColor =
-                scoreData.appreciation === 'Critique' ? '#C0392B' :
-                scoreData.appreciation === 'Fragile'  ? '#E8A020' :
-                scoreData.appreciation === 'Satisfaisante' ? '#2D3A8C' :
-                '#1A6B44'
+              const app = appreciationStyle(scoreData.label ?? '')
               return (
-                <div className={`card p-6 flex flex-col sm:flex-row items-center gap-6 ${APPRECIATION_BG[scoreData.appreciation] ?? 'bg-surface-container-low'}`}>
-                  <CircularGauge score={scoreData.scoreGlobal} color={gaugeColor} />
-                  <div className="flex flex-col gap-2 text-center sm:text-left">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                      Score global — {scoreData.periode}
+                <div style={{ ...card, background: app.bg, border: `1px solid ${app.color}22`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '24px', padding: '24px' }}>
+                  <CircularGauge score={scoreData.score} />
+                  <div style={{ flex: 1, minWidth: '200px' }}>
+                    <p style={{ margin: '0 0 6px', fontSize: '11px', fontWeight: 700, color: app.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                      Score global — ce mois
                     </p>
-                    <span className={`self-center sm:self-start px-4 py-1 rounded-full text-sm font-semibold ${APPRECIATION_BG[scoreData.appreciation]} ${APPRECIATION_COLOR[scoreData.appreciation]} border border-current/20`}>
-                      {scoreData.appreciation}
+                    <p style={{ margin: '0 0 12px', fontSize: '20px', fontWeight: 900, color: '#1e293b' }}>
+                      {scoreData.label}
+                    </p>
+                    <span style={{ display: 'inline-block', padding: '5px 16px', borderRadius: '100px', fontSize: '12px', fontWeight: 700, background: app.color, color: '#fff' }}>
+                      {scoreData.score}/100
                     </span>
                   </div>
                 </div>
               )
             })()}
 
-            {/* Dimensions */}
-            <section className="card p-5">
-              <h2 className="text-sm font-semibold mb-4">Détail par dimension</h2>
-              <div className="flex flex-col gap-4">
-                {SCORE_DIMENSIONS.map(({ key, label }) => (
-                  <div key={key}>
-                    <div className="flex justify-between mb-1">
-                      <span className="text-xs text-on-surface-variant">{label}</span>
-                    </div>
-                    <ScoreBar value={(scoreData as any)[key] ?? 0} />
-                  </div>
-                ))}
-              </div>
-            </section>
+            {/* ── KPI tiles ── */}
+            {(() => {
+              const tiles = [
+                { label: 'Rentabilité',    value: getDimNote(scoreData.details, 'Rentabilité et marges'),             Icon: TrendUp },
+                { label: 'Liquidité',      value: getDimNote(scoreData.details, 'Liquidité et trésorerie'),            Icon: ChartBar },
+                { label: 'Créances',       value: getDimNote(scoreData.details, 'Créances clients'),                   Icon: TrendDown },
+                { label: 'Performance CA', value: getDimNote(scoreData.details, "Performance du chiffre d'affaires"),  Icon: TrendUp },
+              ]
+              return (
+                <div className="pf-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '12px' }}>
+                  {tiles.map(({ label, value, Icon }) => {
+                    const v = Math.round(value ?? 0)
+                    const { bg, color } = scoreBg(v)
+                    return (
+                      <div key={label} style={kpiCard}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</span>
+                          <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <Icon size={14} weight="bold" color={color} />
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '24px', fontWeight: 900, color, fontFamily: 'monospace' }}>{v}</span>
+                        <span style={{ fontSize: '11px', color: '#94a3b8' }}>/100</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
 
-            {/* Historique */}
+            {/* ── Dimensions ── */}
+            <div style={card}>
+              <p style={sectionLabel}>Détail par dimension</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: '16px' }}>
+                {SCORE_DIMENSIONS.map(({ dim, label, icon: Icon }) => {
+                  const v = getDimNote(scoreData.details, dim)
+                  const { bg, color } = scoreBg(v)
+                  return (
+                    <div key={dim} className="pf-dim-card"
+                      style={{ padding: '14px 16px', borderRadius: '12px', border: '1px solid #e9edf5', background: v < 40 ? '#fff5f5' : '#fff', display: 'flex', flexDirection: 'column', gap: '10px', transition: 'all 0.15s' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <Icon size={14} weight="bold" color={color} />
+                          </div>
+                          <span style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b' }}>{label}</span>
+                        </div>
+                        <span style={{ fontSize: '13px', fontWeight: 800, color, fontFamily: 'monospace' }}>{v}</span>
+                      </div>
+                      <ScoreBar value={v} />
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* ── Historique ── */}
             {history.length > 1 && (
-              <section className="card p-5">
-                <h2 className="text-sm font-semibold mb-4">Historique des scores</h2>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[400px]">
+              <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '16px 20px', borderBottom: '1px solid #e9edf5' }}>
+                  <ClockCounterClockwise size={15} weight="bold" color="#94a3b8" />
+                  <p style={{ ...sectionLabel, margin: 0 }}>Historique des scores</p>
+                </div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '360px' }}>
                     <thead>
-                      <tr className="border-b border-outline-variant bg-surface-container-low">
-                        <th className="py-2 px-4 text-xs font-semibold text-on-surface-variant">Période</th>
-                        <th className="py-2 px-4 text-xs font-semibold text-on-surface-variant text-right">Score</th>
-                        <th className="py-2 px-4 text-xs font-semibold text-on-surface-variant">Appréciation</th>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e9edf5' }}>
+                        {['Période', 'Score', 'Appréciation'].map((h) => (
+                          <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{h}</th>
+                        ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-outline-variant">
-                      {history.map((h, i) => (
-                        <tr key={i} className="hover:bg-surface-container-low transition-colors">
-                          <td className="py-2.5 px-4 text-xs text-on-surface-variant">{h.periode}</td>
-                          <td className={`py-2.5 px-4 text-sm font-bold text-right tabular-nums ${APPRECIATION_COLOR[h.appreciation] ?? ''}`}>
-                            {Math.round(h.scoreGlobal)}
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${APPRECIATION_BG[h.appreciation] ?? ''} ${APPRECIATION_COLOR[h.appreciation] ?? ''}`}>
-                              {h.appreciation}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
+                    <tbody>
+                      {history.map((h, i) => {
+                        const lbl = h.score >= 80 ? 'Excellente situation financière'
+                          : h.score >= 65 ? 'Situation financière satisfaisante'
+                          : h.score >= 50 ? 'Situation financière fragile'
+                          : 'Situation financière préoccupante'
+                        const app = appreciationStyle(lbl)
+                        const moisFmt = new Date(h.mois).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+                        return (
+                          <tr key={i} className="pf-hist-row" style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.12s' }}>
+                            <td style={{ padding: '11px 16px', fontSize: '12px', color: '#64748b', fontFamily: 'monospace' }}>{moisFmt}</td>
+                            <td style={{ padding: '11px 16px' }}>
+                              <span style={{ fontSize: '15px', fontWeight: 800, color: scoreColor(h.score), fontFamily: 'monospace' }}>{Math.round(h.score)}</span>
+                              <span style={{ fontSize: '11px', color: '#94a3b8' }}>/100</span>
+                            </td>
+                            <td style={{ padding: '11px 16px' }}>
+                              <span style={{ padding: '3px 10px', borderRadius: '100px', fontSize: '11px', fontWeight: 700, background: app.bg, color: app.color }}>
+                                {lbl}
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </div>
             )}
           </>
         )}
-      </main>
+      </div>
     </div>
   )
 }

@@ -99,7 +99,7 @@ export default function CreatePurchaseOrderPage() {
   if (!canWriteStock) return null
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .cpo-input, .cpo-select, .cpo-textarea {
           width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0;
@@ -117,6 +117,12 @@ export default function CreatePurchaseOrderPage() {
           box-sizing: border-box; font-family: inherit;
         }
         .cpo-input-sm:focus { border-color: var(--color-primary); }
+        .cpo-grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+        .cpo-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        @media(max-width:480px) {
+          .cpo-grid-4 { grid-template-columns: repeat(2,1fr); }
+          .cpo-grid-2 { grid-template-columns: 1fr; }
+        }
       `}</style>
 
       {/* Header */}
@@ -127,13 +133,13 @@ export default function CreatePurchaseOrderPage() {
             <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
           </svg>
         </button>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '11px', color: '#94a3b8', cursor: 'pointer', textDecoration: 'underline' }} onClick={() => navigate('/purchase-orders')}>Bons de commande</span>
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
             <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>Nouveau</span>
           </div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b', lineHeight: 1.1 }}>Nouveau bon de commande</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(15px,4vw,20px)', fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>Nouveau bon de commande</h1>
         </div>
       </div>
 
@@ -152,7 +158,7 @@ export default function CreatePurchaseOrderPage() {
                   {suppliers.map((s: any) => <option key={s.id} value={s.id}>{s.nom}</option>)}
                 </select>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="cpo-grid-2">
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Site de livraison</label>
                   <select className="cpo-select" value={siteId} onChange={(e) => setSiteId(Number(e.target.value) || '')}>
@@ -182,7 +188,7 @@ export default function CreatePurchaseOrderPage() {
               </button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {lines.map((line, idx) => (
+              {lines.map((line) => (
                 <div key={line.id} style={{ border: '1px solid #e9edf5', borderRadius: '12px', padding: '14px', background: '#f8fafc' }}>
                   <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
                     <input className="cpo-input" style={{ flex: 1 }} placeholder="Désignation du produit / article"
@@ -195,7 +201,7 @@ export default function CreatePurchaseOrderPage() {
                       Retirer
                     </button>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '8px', marginBottom: '8px' }}>
+                  <div className="cpo-grid-4" style={{ marginBottom: '8px' }}>
                     {[
                       { label: 'Qté',          key: 'qty',         min: 1   },
                       { label: 'PU HT (FCFA)',  key: 'unitPrice',   min: 0   },

@@ -1,4 +1,5 @@
 ﻿import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
 import { dashboardApi, profitabilityApi, invoicesApi, stockApi } from '@/lib/api'
@@ -27,11 +28,6 @@ const IcoBox = () => (
     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
   </svg>
 )
-const IcoTruck = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
-  </svg>
-)
 const IcoClients = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
@@ -50,11 +46,6 @@ const IcoCart = () => (
 const IcoArrow = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
     <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
-  </svg>
-)
-const IcoHealth = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
   </svg>
 )
 
@@ -78,6 +69,11 @@ export default function DashboardPage() {
     queryFn:  () => profitabilityApi.getScore().then((r) => r.data),
     enabled: isProPlus,
   })
+  const { data: tresorerie } = useQuery({
+    queryKey: ['tresorerie-dashboard'],
+    queryFn:  () => profitabilityApi.getTresorerie({ semaines: 4 }).then((r) => r.data),
+    enabled: isProPlus,
+  })
   const { data: invData } = useQuery({
     queryKey: ['invoices-chart'],
     queryFn:  () => invoicesApi.list({ limit: 200 }).then((r) => r.data),
@@ -89,7 +85,7 @@ export default function DashboardPage() {
 
   const companyName     = company?.nom ?? 'Mon entreprise'
   const firstName       = user?.prenom ?? ''
-  const role            = user?.companyRole ?? 'admin'
+
 
   const ca              = dash?.commercial?.caAnnee ?? 0
   const caMois          = dash?.commercial?.caMois ?? 0
@@ -97,16 +93,17 @@ export default function DashboardPage() {
   const impayesCount    = dash?.finance?.impayesCount ?? 0
   const alertesStock    = dash?.stocks?.alertesCount ?? 0
   const rupturesStock   = dash?.stocks?.rupturesCount ?? 0
-  const valeurStock     = dash?.stocks?.valeurTotale ?? 0
+
   const nouveauxClients = dash?.commercial?.nouveauxClients ?? 0
 
   /* Pie — invoice statut */
   const invoicesList = (invData?.data ?? []) as any[]
   let paid = 0, partial = 0, unpaid = 0
   invoicesList.forEach((inv: any) => {
-    if (inv.solde <= 0)             paid++
-    else if (inv.montantPaye > 0)   partial++
-    else                            unpaid++
+    const solde = inv.soldeRestant ?? inv.solde ?? 0
+    if (solde <= 0)                  paid++
+    else if (inv.montantPaye > 0)    partial++
+    else                             unpaid++
   })
   const totalInv  = paid + partial + unpaid || 1
   const paidPct   = Math.round((paid / totalInv) * 100)
@@ -118,13 +115,23 @@ export default function DashboardPage() {
     { name: 'En attente', value: partial + unpaid, color: '#e2e8f0' },
   ].filter((d) => d.value > 0)
 
-  /* Line chart CA */
+  /* Line chart CA — construit depuis la liste des factures pour avoir les 7 derniers mois */
   const caLineData = (() => {
     const now = new Date()
-    return Array.from({ length: 7 }, (_, i) => {
+    const months = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - (6 - i), 1)
-      return { mois: d.toLocaleDateString('fr-FR', { month: 'short' }), ca: i === 6 ? caMois : 0 }
+      return { mois: d.toLocaleDateString('fr-FR', { month: 'short' }), year: d.getFullYear(), month: d.getMonth(), ca: 0 }
     })
+    invoicesList.forEach((inv: any) => {
+      if (!inv.dateEmission) return
+      const d = new Date(inv.dateEmission)
+      const entry = months.find((m) => m.year === d.getFullYear() && m.month === d.getMonth())
+      if (entry) entry.ca += inv.totalTTC ?? 0
+    })
+    // S'assurer qu'on a au moins la valeur du mois courant depuis l'API dashboard
+    const last = months[months.length - 1]
+    if (last.ca === 0 && caMois > 0) last.ca = caMois
+    return months.map(({ mois, ca }) => ({ mois, ca }))
   })()
 
   /* Top products */
@@ -142,16 +149,19 @@ export default function DashboardPage() {
     .slice(0, 6)
 
   /* Recent invoices */
-  const recentInv = invoicesList.slice(0, 6).map((inv: any) => ({
-    id:      inv.id,
-    numero:  inv.numero ?? `#${inv.id}`,
-    client:  inv.client?.nom ?? inv.client?.prenom ?? 'Client',
-    montant: inv.totalTTC ?? 0,
-    statut:  inv.solde <= 0 ? 'payée' : inv.montantPaye > 0 ? 'partielle' : 'impayée',
-    date:    inv.dateEmission
-      ? new Date(inv.dateEmission).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
-      : '—',
-  }))
+  const recentInv = invoicesList.slice(0, 6).map((inv: any) => {
+    const solde = inv.soldeRestant ?? inv.solde ?? 0
+    return {
+      id:      inv.id,
+      numero:  inv.numero ?? `#${inv.id}`,
+      client:  inv.customer?.nom ?? inv.client?.nom ?? inv.client?.prenom ?? 'Client',
+      montant: inv.totalTTC ?? 0,
+      statut:  solde <= 0 ? 'payée' : inv.montantPaye > 0 ? 'partielle' : 'impayée',
+      date:    inv.dateEmission
+        ? new Date(inv.dateEmission).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+        : '—',
+    }
+  })
 
   const scoreColor = score
     ? score.scoreGlobal >= 70 ? '#16a34a' : score.scoreGlobal >= 50 ? '#d97706' : '#dc2626'
@@ -187,9 +197,12 @@ export default function DashboardPage() {
         .inv-row:hover td { background:#f8fafc; }
         .dash-link { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; color:var(--color-primary); text-decoration:none; }
         .dash-link:hover { text-decoration:underline; }
+        @media(max-width:640px) {
+          .db-action-btn-secondary { display:none !important; }
+        }
       `}</style>
 
-      <main style={{ flex: 1, padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '1440px', width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
+      <main style={{ flex: 1, padding: 'clamp(12px,3vw,20px) clamp(12px,3vw,24px)', display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '1440px', width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
         {/* ── Greeting + actions row ────────────────────────────────────── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
           <div>
@@ -211,7 +224,7 @@ export default function DashboardPage() {
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Nouveau devis
             </a>
-            <a href="/erp/invoices/new" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '8px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, background: '#f1f5f9', color: '#334155', border: '1px solid #e2e8f0', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+            <a href="/erp/invoices/new" className="db-action-btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '8px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, background: '#f1f5f9', color: '#334155', border: '1px solid #e2e8f0', textDecoration: 'none', whiteSpace: 'nowrap' }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Facture
             </a>
@@ -261,6 +274,12 @@ export default function DashboardPage() {
                       <div>
                         <p style={{ margin: 0, fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>Santé financière</p>
                         <p style={{ margin: '3px 0 0', fontSize: '20px', fontWeight: 800, color: scoreColor, lineHeight: 1 }}>{score.scoreGlobal}<span style={{ fontSize: '13px', fontWeight: 500, color: '#94a3b8' }}>/100</span></p>
+                      </div>
+                    )}
+                    {!isProPlus && (
+                      <div style={{ padding: '8px 10px', borderRadius: '9px', background: '#f0f9ff', border: '1px dashed #bae6fd' }}>
+                        <p style={{ margin: 0, fontSize: '10px', color: '#0ea5e9', fontWeight: 600 }}>Score de santé financière</p>
+                        <p style={{ margin: '2px 0 0', fontSize: '11px', color: '#64748b', lineHeight: 1.4 }}>Disponible avec le plan <a href="/settings" style={{ color: 'var(--color-primary)', fontWeight: 700, textDecoration: 'none' }}>Pro</a></p>
                       </div>
                     )}
                   </div>
@@ -451,10 +470,18 @@ export default function DashboardPage() {
                             <p style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.client}</p>
                             <p style={{ margin: '1px 0 0', fontSize: '10px', color: '#94a3b8' }}>{inv.numero} · {inv.date}</p>
                           </div>
-                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                            <p style={{ margin: 0, fontSize: '12px', fontWeight: 700, color: '#1e293b', fontVariantNumeric: 'tabular-nums' }}>{fmtShort(inv.montant)}</p>
-                            <StatusBadge s={inv.statut} />
-                          </div>
+                          {inv.statut === 'impayée' || inv.statut === 'partielle' ? (
+                            <button
+                              onClick={(e) => { e.preventDefault(); window.location.href = `/erp/invoices/${inv.id}?pay=1` }}
+                              style={{ padding: '5px 10px', borderRadius: '7px', border: 'none', background: '#dcfce7', color: '#16a34a', fontSize: '10px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                              Payer
+                            </button>
+                          ) : (
+                            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                              <p style={{ margin: 0, fontSize: '12px', fontWeight: 700, color: '#1e293b', fontVariantNumeric: 'tabular-nums' }}>{fmtShort(inv.montant)}</p>
+                              <StatusBadge s={inv.statut} />
+                            </div>
+                          )}
                         </a>
                       ))}
                     </div>
@@ -486,6 +513,81 @@ export default function DashboardPage() {
               </div>
             </div>
 
+            {/* Trésorerie prévisionnelle — teaser pour plans non-Pro */}
+            {!isProPlus && (
+              <div className="db-card" style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap', background: 'linear-gradient(135deg,#f8fafc 0%,#f0f9ff 100%)', border: '1.5px dashed #bae6fd', boxShadow: 'none' }}>
+                <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+                  </svg>
+                </div>
+                <div style={{ flex: 1, minWidth: '200px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>Trésorerie prévisionnelle & Santé financière</span>
+                    <span style={{ padding: '2px 9px', borderRadius: '100px', fontSize: '10px', fontWeight: 700, background: '#dbeafe', color: '#1d4ed8' }}>Pro</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#64748b', lineHeight: 1.5 }}>
+                    Anticipez vos flux de trésorerie sur 4 semaines et suivez le score de santé financière de votre entreprise.
+                  </p>
+                </div>
+                <a href="/settings" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, background: 'var(--color-primary)', color: '#fff', textDecoration: 'none', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                  Passer au plan Pro
+                </a>
+              </div>
+            )}
+
+            {/* Trésorerie prévisionnelle (Pro+) */}
+            {isProPlus && tresorerie && (
+              <div className="db-card" style={{ padding: '22px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                  <div>
+                    <span style={{ fontSize: '15px', fontWeight: 700, color: '#1e293b' }}>Trésorerie prévisionnelle</span>
+                    <p style={{ margin: '3px 0 0', fontSize: '11px', color: '#94a3b8' }}>4 prochaines semaines</p>
+                  </div>
+                  <Link to="/profitability/tresorerie" className="dash-link">
+                    Voir détail
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </Link>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px,1fr))', gap: '10px', marginBottom: '14px' }}>
+                  {[
+                    { label: 'Créances', value: tresorerie.totalCreances, color: '#16a34a', bg: '#dcfce7' },
+                    { label: 'Dettes frs.', value: tresorerie.totalDettesFournisseurs, color: '#dc2626', bg: '#fee2e2' },
+                    { label: 'Flux net', value: tresorerie.totalCreances - tresorerie.totalDettesFournisseurs, color: tresorerie.totalCreances >= tresorerie.totalDettesFournisseurs ? '#2563eb' : '#ea580c', bg: tresorerie.totalCreances >= tresorerie.totalDettesFournisseurs ? '#eff6ff' : '#fff7ed' },
+                  ].map(({ label, value, color, bg }) => (
+                    <div key={label} style={{ padding: '10px 14px', borderRadius: '10px', background: bg, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 600, color: color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{label}</span>
+                      <span style={{ fontSize: '14px', fontWeight: 800, color: '#1e293b', fontVariantNumeric: 'tabular-nums' }}>
+                        {Math.abs(value) >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)} M` : Math.abs(value) >= 1_000 ? `${Math.round(value / 1_000)} k` : String(Math.round(value))} F
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                {tresorerie.semaines?.slice(1, 5).map((s: any, i: number) => {
+                  const max = Math.max(...(tresorerie.semaines ?? []).map((x: any) => Math.max(x.encaissementsPrevus, x.decaissementsPrevus, 1)))
+                  const encPct = Math.round((s.encaissementsPrevus / max) * 100)
+                  const decPct = Math.round((s.decaissementsPrevus / max) * 100)
+                  return (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '5px 0' }}>
+                      <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500, width: '48px', flexShrink: 0 }}>Sem. {i + 1}</span>
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <div style={{ height: '5px', borderRadius: '100px', background: '#f1f5f9', overflow: 'hidden' }}>
+                          <div style={{ height: '100%', background: '#86efac', borderRadius: '100px', width: `${encPct}%` }} />
+                        </div>
+                        <div style={{ height: '5px', borderRadius: '100px', background: '#f1f5f9', overflow: 'hidden' }}>
+                          <div style={{ height: '100%', background: '#fca5a5', borderRadius: '100px', width: `${decPct}%` }} />
+                        </div>
+                      </div>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: s.soldeProjete < 0 ? '#dc2626' : '#16a34a', width: '52px', textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                        {s.soldeProjete < 0 ? '-' : '+'}{Math.abs(s.soldeProjete) >= 1000 ? `${Math.round(Math.abs(s.soldeProjete) / 1000)}k` : Math.round(Math.abs(s.soldeProjete))}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
             {/* Business : par site */}
             {isBusiness && dash?.parSite && dash.parSite.length > 0 && (
               <div className="db-card" style={{ padding: '22px' }}>
@@ -513,13 +615,13 @@ export default function DashboardPage() {
 /* ── KPI strip card ─────────────────────────────────────────────────────────── */
 function KpiStrip({ label, value, icon, iconBg, iconColor }: { label: string; value: string; icon: React.ReactNode; iconBg: string; iconColor: string }) {
   return (
-    <div className="db-card kpi-wrap" style={{ padding: '18px 20px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-      <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: iconBg, color: iconColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+    <div className="db-card kpi-wrap" style={{ padding: 'clamp(12px,2.5vw,18px) clamp(12px,2.5vw,20px)', display: 'flex', alignItems: 'center', gap: 'clamp(8px,2vw,14px)' }}>
+      <div style={{ width: 'clamp(36px,8vw,44px)', height: 'clamp(36px,8vw,44px)', borderRadius: '12px', background: iconBg, color: iconColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         {icon}
       </div>
-      <div>
-        <p style={{ margin: 0, fontSize: '11px', color: '#94a3b8', fontWeight: 500, lineHeight: 1 }}>{label}</p>
-        <p style={{ margin: '5px 0 0', fontSize: '28px', fontWeight: 800, color: '#1e293b', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{value}</p>
+      <div style={{ minWidth: 0 }}>
+        <p style={{ margin: 0, fontSize: '11px', color: '#94a3b8', fontWeight: 500, lineHeight: 1.3 }}>{label}</p>
+        <p style={{ margin: '4px 0 0', fontSize: 'clamp(20px,5vw,28px)', fontWeight: 800, color: '#1e293b', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{value}</p>
       </div>
     </div>
   )

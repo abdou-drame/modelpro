@@ -15,7 +15,10 @@ import {
   listActivityLog,
   updateMyProfile,
 } from '../controllers/companyController';
-import { sendCompanyEmailOtp, enableCompanyEmailTwoFactor, disableCompanyEmailTwoFactor } from '../controllers/companyTwoFactorController';
+import {
+  sendCompanyEmailOtp, enableCompanyEmailTwoFactor, disableCompanyEmailTwoFactor,
+  setupCompanyTotp, enableCompanyTotp, disableCompanyTotp,
+} from '../controllers/companyTwoFactorController';
 import { subscribeCompany, cancelCompanySubscription } from '../controllers/dexpayController';
 import { authLimiter } from '../middlewares/rateLimitMiddleware';
 
@@ -85,6 +88,9 @@ router.post('/me/logo', protect, requireCompany, enforceSubscription, requireCom
 router.post('/me/2fa/email/send-code', protect, requireCompany, authLimiter, sendCompanyEmailOtp);
 router.post('/me/2fa/email/enable', protect, requireCompany, enableCompanyEmailTwoFactor);
 router.post('/me/2fa/email/disable', protect, requireCompany, disableCompanyEmailTwoFactor);
+router.post('/me/2fa/totp/setup', protect, requireCompany, setupCompanyTotp);
+router.post('/me/2fa/totp/enable', protect, requireCompany, enableCompanyTotp);
+router.post('/me/2fa/totp/disable', protect, requireCompany, disableCompanyTotp);
 
 // Paiement DexPay des abonnements (2026-09-25) — volontairement SANS enforceSubscription : une
 // entreprise suspendue/expirée doit pouvoir payer pour se réactiver, ce que enforceSubscription

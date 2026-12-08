@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { Op } from 'sequelize';
+import crypto from 'crypto';
 import { User } from '../models/User';
+import { Company } from '../models/Company';
 import { Client } from '../models/Client';
 import { Artisan } from '../models/Artisan';
 import { Pack } from '../models/Pack';
@@ -8,13 +10,14 @@ import { AuthenticatedRequest } from '../middlewares/authMiddleware';
 import { hashPassword, comparePassword, generateToken, generateTwoFactorPendingToken, verifyTwoFactorPendingToken } from '../utils/auth';
 import { verifyTwoFactorCode } from '../services/twoFactorService';
 import { sendEmailOtp, verifyEmailOtp } from '../services/emailOtpService';
-import { isSmtpConfigured } from '../services/emailService';
+import { isSmtpConfigured, sendEmail } from '../services/emailService';
 
 // En dev/test sans SMTP configuré, le code OTP est journalisé en console (emailService.ts) mais
 // aussi renvoyé ici dans la réponse (`devCode`) pour rester testable sans service SMTP réel —
 // jamais en production, y compris si SMTP est mal configuré par erreur.
 const devCodeIfApplicable = (code: string): { devCode?: string } =>
-  process.env.NODE_ENV !== 'production' && !isSmtpConfigured() ? { devCode: code } : {};
+  process.env.NODE_ENV === 'test' || (process.env.NODE_ENV !== 'production' && !isSmtpConfigured())
+    ? { devCode: code } : {};
 
 const userLoginPayload = (user: User) => ({
   id: user.id,
@@ -26,6 +29,9 @@ const userLoginPayload = (user: User) => ({
   companyId: user.companyId || null,
   companyRole: user.companyRole || null,
   platformRole: user.platformRole || null,
+  hasSeenOnboarding: user.hasSeenOnboarding ?? false,
+  twoFactorEnabled: user.twoFactorEnabled ?? false,
+  twoFactorMethod: user.twoFactorMethod || null,
 });
 
 // 1. INSCRIPTION (MÉTHODE POST)
@@ -191,7 +197,12 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     if (user.twoFactorEnabled && user.twoFactorMethod) {
       const tempToken = generateTwoFactorPendingToken(user.id);
       if (user.twoFactorMethod === 'email') {
-        const code = await sendEmailOtp(user);
+        let otpEmail: string | undefined = user.email ?? undefined;
+        if (user.role === 'entreprise' && user.companyId) {
+          const company = await Company.findByPk(user.companyId, { attributes: ['email'] });
+          if (company?.email) otpEmail = company.email;
+        }
+        const code = await sendEmailOtp(user, otpEmail);
         res.status(200).json({ requiresTwoFactor: true, method: 'email', tempToken, ...devCodeIfApplicable(code) });
         return;
       }
@@ -275,6 +286,97 @@ export const verifyTwoFactor = async (req: Request, res: Response): Promise<void
   } catch (error) {
     console.error('Erreur lors de la vérification 2FA :', error);
     res.status(500).json({ error: 'Une erreur est survenue lors de la vérification.' });
+  }
+};
+
+// POST /api/v1/auth/forgot-password — public. Envoie un lien de réinitialisation à l'email.
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      res.status(400).json({ error: 'L\'adresse email est requise.' });
+      return;
+    }
+
+    const user = await User.findOne({ where: { email } });
+
+    // Toujours répondre 200 même si l'email n'existe pas (sécurité : pas d'énumération)
+    if (!user || !user.email) {
+      res.status(200).json({ message: 'Si un compte existe avec cet email, vous recevrez un lien de réinitialisation.' });
+      return;
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    user.passwordResetToken = hashedToken;
+    user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 heure
+    await user.save();
+
+    const appUrl = process.env.APP_URL || 'http://localhost:3000';
+    const resetUrl = `${appUrl}/reset-password?token=${rawToken}`;
+
+    await sendEmail(
+      user.email,
+      'Réinitialisation de votre mot de passe Naatalix',
+      `Bonjour ${user.prenom},\n\nCliquez sur ce lien pour réinitialiser votre mot de passe (valable 1 heure) :\n${resetUrl}\n\nSi vous n'avez pas demandé cette réinitialisation, ignorez cet email.\n\nL'équipe Naatalix`,
+      `<p>Bonjour <strong>${user.prenom}</strong>,</p>
+       <p>Cliquez sur le bouton ci-dessous pour réinitialiser votre mot de passe (lien valable <strong>1 heure</strong>) :</p>
+       <p><a href="${resetUrl}" style="display:inline-block;padding:12px 24px;background:#0d9488;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Réinitialiser mon mot de passe</a></p>
+       <p>Ou copiez ce lien dans votre navigateur :<br/><small>${resetUrl}</small></p>
+       <p>Si vous n'avez pas demandé cette réinitialisation, ignorez cet email.</p>
+       <p>L'équipe Naatalix</p>`,
+    );
+
+    if (process.env.NODE_ENV !== 'production' && !isSmtpConfigured()) {
+      console.log(`[Reset Password — dev] Token : ${rawToken}`);
+      res.status(200).json({ message: 'Lien envoyé.', devToken: rawToken });
+      return;
+    }
+
+    res.status(200).json({ message: 'Si un compte existe avec cet email, vous recevrez un lien de réinitialisation.' });
+  } catch (error) {
+    console.error('Erreur forgot-password :', error);
+    res.status(500).json({ error: 'Une erreur est survenue.' });
+  }
+};
+
+// POST /api/v1/auth/reset-password — public. Réinitialise le mot de passe avec le token.
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { token, password } = req.body;
+    if (!token || !password) {
+      res.status(400).json({ error: 'Token et nouveau mot de passe sont requis.' });
+      return;
+    }
+    if (password.length < 6) {
+      res.status(400).json({ error: 'Le mot de passe doit contenir au moins 6 caractères.' });
+      return;
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+    const user = await User.findOne({
+      where: {
+        passwordResetToken: hashedToken,
+        passwordResetExpiresAt: { [Op.gt]: new Date() },
+      },
+    });
+
+    if (!user) {
+      res.status(400).json({ error: 'Lien invalide ou expiré. Faites une nouvelle demande.' });
+      return;
+    }
+
+    user.password = await hashPassword(password);
+    user.passwordResetToken = null;
+    user.passwordResetExpiresAt = null;
+    user.sessionVersion += 1; // invalide tous les anciens tokens
+    await user.save();
+
+    res.status(200).json({ message: 'Mot de passe réinitialisé avec succès. Vous pouvez vous connecter.' });
+  } catch (error) {
+    console.error('Erreur reset-password :', error);
+    res.status(500).json({ error: 'Une erreur est survenue.' });
   }
 };
 

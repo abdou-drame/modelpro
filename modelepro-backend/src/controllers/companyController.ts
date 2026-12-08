@@ -3,6 +3,8 @@ import { Op } from 'sequelize';
 import { AuthenticatedRequest } from '../middlewares/authMiddleware';
 import sequelize from '../config/database';
 import { Company } from '../models/Company';
+import { CompanySubscription } from '../models/CompanySubscription';
+import { SubscriptionPlan } from '../models/SubscriptionPlan';
 import { User } from '../models/User';
 import { AuditLog } from '../models/AuditLog';
 import { hashPassword, generateToken } from '../utils/auth';
@@ -43,7 +45,7 @@ export const registerCompany = async (req: Request, res: Response): Promise<void
         ninea: ninea || null,
         rccm: rccm || null,
         adresse: adresse || null,
-        telephone: companyTelephone || null,
+        telephone: companyTelephone || telephone || null,
         email: companyEmail || null,
         statut: 'actif',
       }, { transaction: t });
@@ -81,6 +83,7 @@ export const registerCompany = async (req: Request, res: Response): Promise<void
         role: owner.role,
         companyId: company.id,
         companyRole: owner.companyRole,
+        hasSeenOnboarding: owner.hasSeenOnboarding ?? false,
       },
     });
   } catch (error) {
@@ -92,7 +95,9 @@ export const registerCompany = async (req: Request, res: Response): Promise<void
 // GET /api/v1/companies/me — protect + requireCompany
 export const getMyCompany = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const company = await Company.findByPk(req.user!.companyId!);
+    const company = await Company.findByPk(req.user!.companyId!, {
+      include: [{ model: CompanySubscription, as: 'subscription', include: [{ model: SubscriptionPlan, as: 'plan' }] }],
+    });
     if (!company) { res.status(404).json({ error: 'Entreprise introuvable.' }); return; }
     res.status(200).json(company);
   } catch (error) {
@@ -339,10 +344,11 @@ export const updateMyProfile = async (req: AuthenticatedRequest, res: Response):
     const user = await User.findByPk(req.user!.id);
     if (!user) { res.status(404).json({ error: 'Utilisateur introuvable.' }); return; }
 
-    const { email, nom, prenom } = req.body;
+    const { email, nom, prenom, hasSeenOnboarding } = req.body;
     if (email !== undefined) user.email = email ? String(email).trim() : null as any;
     if (nom    !== undefined) user.nom    = String(nom).trim();
     if (prenom !== undefined) user.prenom = String(prenom).trim();
+    if (hasSeenOnboarding !== undefined) user.hasSeenOnboarding = Boolean(hasSeenOnboarding);
 
     await user.save();
 
@@ -353,6 +359,7 @@ export const updateMyProfile = async (req: AuthenticatedRequest, res: Response):
       telephone: user.telephone,
       email:     user.email,
       companyRole: (user as any).companyRole,
+      hasSeenOnboarding: user.hasSeenOnboarding,
     });
   } catch (error) {
     console.error('Erreur updateMyProfile :', error);

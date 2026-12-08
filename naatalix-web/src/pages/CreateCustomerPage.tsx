@@ -46,7 +46,7 @@ export default function CreateCustomerPage() {
   if (!canWriteCommercial) return null
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .cc-input, .cc-select, .cc-textarea {
           width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0;
@@ -74,15 +74,15 @@ export default function CreateCustomerPage() {
             <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
           </svg>
         </button>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '11px', color: '#94a3b8' }}>CRM</span>
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
             <span style={{ fontSize: '11px', color: '#94a3b8', cursor: 'pointer', textDecoration: 'underline' }} onClick={() => navigate('/crm/clients')}>Clients</span>
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
             <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>Nouveau</span>
           </div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b', lineHeight: 1.1 }}>Nouveau client / prospect</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(15px,4vw,20px)', fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>Nouveau client / prospect</h1>
         </div>
       </div>
 
@@ -98,7 +98,7 @@ export default function CreateCustomerPage() {
           {/* Identité */}
           <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
             <p style={{ margin: '0 0 14px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Identité</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div className="cc-grid-2">
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Nom *</label>
                 <input className="cc-input" value={form.nom} onChange={set('nom')} placeholder="Nom du client ou de l'entreprise" required />
@@ -125,7 +125,7 @@ export default function CreateCustomerPage() {
           {/* Qualification */}
           <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
             <p style={{ margin: '0 0 14px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Qualification</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+            <div className="cc-grid-2" style={{ gap: '20px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>Type de contact</label>
                 <div style={{ display: 'flex', gap: '8px' }}>

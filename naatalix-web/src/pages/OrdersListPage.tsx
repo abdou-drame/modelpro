@@ -57,32 +57,49 @@ export default function OrdersListPage() {
   const nbLivree      = orders.filter((o) => o.statut === 'livree').length
   const totalVol      = useMemo(() => orders.reduce((s, o) => s + o.totalTTC, 0), [orders])
 
+  const handleExport = async () => {
+    try {
+      const res = await ordersApi.export()
+      const url = URL.createObjectURL(res.data as Blob)
+      const a = document.createElement('a'); a.href = url; a.download = 'commandes.csv'; a.click()
+      URL.revokeObjectURL(url)
+    } catch { alert('Erreur lors de l\'export.') }
+  }
+
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .ord-row:hover { background: #f8fafc; }
         .ord-row { transition: background 0.12s; cursor: pointer; }
-        .filter-pill { transition: all 0.15s; border: none; cursor: pointer; }
+        .filter-pill { transition: all 0.15s; border: none; cursor: pointer; flex-shrink: 0; }
+        .ord-new-btn { display:inline-flex; align-items:center; gap:6px; padding:9px 18px; border-radius:10px; border:none; background:var(--color-primary); color:#fff; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+        .ord-filter-group { overflow-x:auto; scrollbar-width:none; }
+        .ord-filter-group::-webkit-scrollbar { display:none; }
         @media(max-width:640px) { .ord-table-wrap { display:none; } .ord-cards { display:flex !important; } }
+        @media(max-width:480px) { .ord-new-btn { width:100%; justify-content:center; } }
       `}</style>
 
       {/* Page header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b' }}>Commandes clients</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>Commandes clients</h1>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
             {nbTotal} commande{nbTotal > 1 ? 's' : ''} · {fmtFCFA(totalVol)} de volume total
           </p>
         </div>
-        {canWriteCommercial && (
-          <button
-            onClick={() => navigate('/erp/quotes')}
-            title="Les commandes sont créées à partir d'un devis accepté"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            Via les devis
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button onClick={handleExport}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Exporter CSV
           </button>
-        )}
+          {canWriteCommercial && (
+            <button onClick={() => navigate('/erp/quotes')} title="Les commandes sont créées à partir d'un devis accepté" className="ord-new-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              Via les devis
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Stat cards */}
@@ -111,7 +128,7 @@ export default function OrdersListPage() {
 
       {/* Filters */}
       <div style={{ marginBottom: '14px' }}>
-        <div style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0', flexWrap: 'wrap', width: 'fit-content' }}>
+        <div className="ord-filter-group" style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
           {FILTERS.map((f) => (
             <button key={f.id} className="filter-pill"
               onClick={() => setFilter(f.id)}

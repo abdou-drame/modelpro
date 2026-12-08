@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, verifyTwoFactor, logout } from '../controllers/authController';
+import { register, login, verifyTwoFactor, logout, forgotPassword, resetPassword } from '../controllers/authController';
 import { authLimiter } from '../middlewares/rateLimitMiddleware';
 import { protect } from '../middlewares/authMiddleware';
 
@@ -95,6 +95,8 @@ router.post('/login', authLimiter, login);
  *         description: Code invalide ou expiré
  */
 router.post('/2fa/verify', authLimiter, verifyTwoFactor);
+router.post('/forgot-password', authLimiter, forgotPassword);
+router.post('/reset-password', authLimiter, resetPassword);
 
 /**
  * @openapi

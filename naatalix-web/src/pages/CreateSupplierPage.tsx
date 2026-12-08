@@ -43,7 +43,7 @@ export default function CreateSupplierPage() {
   if (!canWriteStock) return null
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .cs-input, .cs-textarea {
           width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0;
@@ -69,15 +69,15 @@ export default function CreateSupplierPage() {
             <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
           </svg>
         </button>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '11px', color: '#94a3b8' }}>Achats</span>
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
             <span style={{ fontSize: '11px', color: '#94a3b8', cursor: 'pointer', textDecoration: 'underline' }} onClick={() => navigate('/suppliers')}>Fournisseurs</span>
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
             <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>Nouveau</span>
           </div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b', lineHeight: 1.1 }}>Nouveau fournisseur</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(15px,4vw,20px)', fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>Nouveau fournisseur</h1>
         </div>
       </div>
 
@@ -98,7 +98,7 @@ export default function CreateSupplierPage() {
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Nom *</label>
                 <input className="cs-input" value={form.nom} onChange={set('nom')} placeholder="Nom du fournisseur" required />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+              <div className="cs-grid-2">
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Téléphone</label>
                   <input className="cs-input" value={form.telephone} onChange={set('telephone')} placeholder="+221 33 000 00 00" />
@@ -131,13 +131,13 @@ export default function CreateSupplierPage() {
           </div>
 
           {/* Actions */}
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', paddingBottom: '8px' }}>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap', paddingBottom: '8px' }}>
             <button type="button" onClick={() => navigate('/suppliers')}
               style={{ padding: '10px 20px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '13px', fontWeight: 600, color: '#64748b', cursor: 'pointer' }}>
               Annuler
             </button>
             <button type="submit" disabled={mutation.isPending}
-              style={{ padding: '10px 24px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: mutation.isPending ? 'not-allowed' : 'pointer', opacity: mutation.isPending ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+              style={{ padding: '10px 24px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: mutation.isPending ? 'not-allowed' : 'pointer', opacity: mutation.isPending ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: '7px', whiteSpace: 'nowrap' }}>
               {mutation.isPending ? 'Création…' : (
                 <>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>

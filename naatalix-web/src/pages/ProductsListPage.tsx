@@ -98,24 +98,29 @@ export default function ProductsListPage() {
   const prixTTC = (form.prixUnitaire ?? 0) * (1 + (form.tauxTaxe ?? 0) / 100)
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .pl-row:hover { background: #f8fafc; }
         .pl-row { transition: background 0.12s; cursor: default; }
-        .pl-filter { transition: all 0.15s; border: none; cursor: pointer; }
+        .pl-filter { transition: all 0.15s; border: none; cursor: pointer; flex-shrink: 0; }
         .pl-input { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; font-size: 13px; color: #334155; outline: none; box-sizing: border-box; font-family: inherit; transition: border-color 0.15s; }
         .pl-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent); }
         .pl-select { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; font-size: 13px; color: #334155; outline: none; box-sizing: border-box; font-family: inherit; transition: border-color 0.15s; }
         .pl-select:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent); }
         .pl-toggle { border: 1.5px solid #e2e8f0; background: #fff; cursor: pointer; border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 600; color: #64748b; transition: all 0.15s; }
         .pl-toggle.on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+        .pl-filter-group { overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+        .pl-filter-group::-webkit-scrollbar { display: none; }
         @media(max-width:640px) { .pl-table-wrap { display:none; } .pl-cards { display:flex !important; } }
+        @media(max-width:480px) { .pl-new-btn { width:100%; justify-content:center; } }
+        .pl-modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        @media(max-width:400px) { .pl-modal-grid { grid-template-columns: 1fr; } }
       `}</style>
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b' }}>Catalogue produits</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>Catalogue produits</h1>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
             {nbTotal} article{nbTotal > 1 ? 's' : ''} · {nbActifs} actif{nbActifs > 1 ? 's' : ''}
           </p>
@@ -130,6 +135,7 @@ export default function ProductsListPage() {
           {canWriteCommercial && (
             <button
               onClick={openAdd}
+              className="pl-new-btn"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Nouveau produit
@@ -175,7 +181,7 @@ export default function ProductsListPage() {
             style={{ paddingLeft: '32px' }}
           />
         </div>
-        <div style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
+        <div className="pl-filter-group" style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
           {TYPE_FILTERS.map((f) => (
             <button key={f.id} className="pl-filter"
               onClick={() => setFilterType(f.id)}
@@ -184,7 +190,7 @@ export default function ProductsListPage() {
             </button>
           ))}
         </div>
-        <div style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
+        <div className="pl-filter-group" style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
           {STATUT_FILTERS.map((f) => (
             <button key={f.id} className="pl-filter"
               onClick={() => setFilterStatut(f.id)}
@@ -320,7 +326,7 @@ export default function ProductsListPage() {
               </div>
 
               {/* Type + Référence */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="pl-modal-grid">
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Type</label>
                   <div style={{ display: 'flex', gap: '6px' }}>
@@ -340,7 +346,7 @@ export default function ProductsListPage() {
               </div>
 
               {/* Catégorie + Unité */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="pl-modal-grid">
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Catégorie</label>
                   <input className="pl-input" value={form.categorie ?? ''} onChange={(e) => setForm((f) => ({ ...f, categorie: e.target.value }))} placeholder="Informatique, Textile…" />
@@ -352,7 +358,7 @@ export default function ProductsListPage() {
               </div>
 
               {/* Prix HT + TVA */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="pl-modal-grid">
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Prix unitaire HT (FCFA)</label>
                   <input type="number" min={0} className="pl-input" value={form.prixUnitaire ?? 0}
@@ -374,7 +380,7 @@ export default function ProductsListPage() {
               </div>
 
               {/* Statut + Disponible */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="pl-modal-grid">
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Statut</label>
                   <div style={{ display: 'flex', gap: '6px' }}>

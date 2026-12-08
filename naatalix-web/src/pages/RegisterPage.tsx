@@ -1,15 +1,15 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeSlash, CheckCircle } from '@phosphor-icons/react'
 import { companyApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 
 const PLANS = [
-  { id: 'essentiel', name: 'Essentiel', prixMensuel: 15_000, prixAnnuel: 150_000, limits: '3 utilisateurs · 1 site', popular: false,
+  { id: 'essentiel', name: 'Essentiel', prixMensuel: 5_000, prixAnnuel: 50_000, limits: '3 utilisateurs · 1 site', popular: false,
     features: ['CRM & Devis/Factures', 'Stock & catalogue', 'PDF professionnels'] },
-  { id: 'pro', name: 'Pro', prixMensuel: 35_000, prixAnnuel: 350_000, limits: '10 utilisateurs · 2 sites', popular: true,
+  { id: 'pro', name: 'Pro', prixMensuel: 10_000, prixAnnuel: 100_000, limits: '10 utilisateurs · 3 sites', popular: true,
     features: ['Pipeline & Avoirs', 'Alertes de stock', 'Score Santé Financière', 'Simulations de rentabilité'] },
-  { id: 'business', name: 'Business', prixMensuel: 75_000, prixAnnuel: 750_000, limits: 'Illimité · Multi-sites', popular: false,
+  { id: 'business', name: 'Business', prixMensuel: 20_000, prixAnnuel: 200_000, limits: 'Illimité · Multi-sites', popular: false,
     features: ['Toutes fonctionnalités Pro', 'API access', 'Support prioritaire'] },
 ] as const
 
@@ -23,16 +23,20 @@ interface FormState {
   firstName: string
   lastName: string
   phone: string
+  email: string
   password: string
 }
 
 export default function RegisterPage() {
   const navigate = useNavigate()
   const setAuth = useAuthStore((s) => s.setAuth)
+  const token = useAuthStore((s) => s.token)
+
+  useEffect(() => { if (token) navigate('/dashboard', { replace: true }) }, [token, navigate])
 
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('pro')
   const [cycle, setCycle] = useState<Cycle>('mensuel')
-  const [form, setForm] = useState<FormState>({ companyName: '', firstName: '', lastName: '', phone: '', password: '' })
+  const [form, setForm] = useState<FormState>({ companyName: '', firstName: '', lastName: '', phone: '', email: '', password: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -51,6 +55,7 @@ export default function RegisterPage() {
         prenom: form.firstName,
         nom: form.lastName,
         telephone: form.phone,
+        email: form.email,
         password: form.password,
       })
       setAuth(data.token, data.user, data.company)
@@ -78,12 +83,7 @@ export default function RegisterPage() {
       {/* Header */}
       <header style={{ padding: '0 clamp(20px, 4vw, 48px)', height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--color-surface)', borderBottom: '1px solid var(--color-border)' }}>
         <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
-          <div style={{ width: '34px', height: '34px', borderRadius: '8px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="16" height="16" viewBox="0 0 32 32" fill="none">
-              <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <span style={{ fontWeight: 700, fontSize: '16px', color: 'var(--color-text)' }}>Naatalix</span>
+          <img src="/logo.png" alt="Naatalix" style={{ height: '34px', width: 'auto' }} />
         </Link>
         <Link to="/login" style={{ fontSize: '13px', color: 'var(--color-primary)', textDecoration: 'none', fontWeight: 600 }}>
           Déjà inscrit ? Se connecter
@@ -143,6 +143,14 @@ export default function RegisterPage() {
               <input type="tel" required value={form.phone} onChange={(e) => updateField('phone', e.target.value)} placeholder="+221 77 000 00 00" style={inputStyle}
                 onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
                 onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')} />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Email *</label>
+              <input type="email" required value={form.email} onChange={(e) => updateField('email', e.target.value)} placeholder="contact@monentreprise.sn" style={inputStyle}
+                onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
+                onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')} />
+              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '4px', display: 'block' }}>Utilisé pour vous connecter et recevoir les notifications importantes</span>
             </div>
 
             <div>

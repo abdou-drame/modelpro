@@ -21,7 +21,6 @@ Pack.init(
     code: {
       type: DataTypes.ENUM('essentiel', 'pro', 'business'),
       allowNull: false,
-      unique: true,
     },
     nom: {
       type: DataTypes.STRING(50),
@@ -50,6 +49,7 @@ Pack.init(
     sequelize,
     tableName: 'packs',
     timestamps: true,
+    indexes: [{ unique: true, fields: ['code'] }],
   }
 );
 

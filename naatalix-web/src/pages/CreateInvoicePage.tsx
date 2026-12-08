@@ -98,7 +98,7 @@ export default function CreateInvoicePage() {
   if (!canWriteCommercial) return null
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .ci-input, .ci-num {
           width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0;
@@ -112,7 +112,19 @@ export default function CreateInvoicePage() {
         }
         .ci-line { background: #f8fafc; border: 1px solid #e9edf5; border-radius: 12px; padding: 14px; }
         .ci-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
-        @media(max-width:1024px) { .ci-layout { flex-direction: column !important; } }
+        .ci-line-grid { display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+        .ci-line-qty input, .ci-line-pu input { width: 100% !important; box-sizing: border-box; }
+        @media(max-width:1024px) {
+          .ci-layout { flex-direction: column !important; }
+          .ci-summary { width: 100% !important; position: static !important; }
+        }
+        @media(max-width:640px) {
+          .ci-line-grid { grid-template-columns: 1fr auto auto !important; }
+          .ci-line-net { display: none !important; }
+        }
+        @media(max-width:480px) {
+          .ci-line-grid { grid-template-columns: 1fr 54px 86px !important; }
+        }
       `}</style>
 
       {/* Header */}
@@ -131,7 +143,7 @@ export default function CreateInvoicePage() {
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
             <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>Nouvelle</span>
           </div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b', lineHeight: 1.1 }}>Nouvelle facture</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(15px,4vw,20px)', fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>Nouvelle facture</h1>
         </div>
       </div>
 
@@ -202,26 +214,26 @@ export default function CreateInvoicePage() {
                   const netHT = line.qty * line.unitPrice * (1 - line.discountPct / 100)
                   return (
                     <div key={line.id} className="ci-line">
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto auto', gap: '8px', alignItems: 'end', marginBottom: '8px' }}>
+                      <div className="ci-line-grid">
                         <div>
                           <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>Désignation</label>
                           <input className="ci-input" style={{ padding: '7px 10px', fontSize: '12px' }} value={line.designation}
                             onChange={(e) => setLines((p) => p.map((l) => l.id === line.id ? { ...l, designation: e.target.value } : l))}
                             placeholder="Produit ou service" />
                         </div>
-                        <div>
+                        <div className="ci-line-qty">
                           <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>Qté</label>
                           <input type="number" min={1}
-                            style={{ width: '64px', padding: '7px 10px', fontSize: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', outline: 'none', textAlign: 'center', boxSizing: 'border-box' }}
+                            style={{ width: '100%', padding: '7px 10px', fontSize: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', outline: 'none', textAlign: 'center', boxSizing: 'border-box' }}
                             value={line.qty} onChange={(e) => setLines((p) => p.map((l) => l.id === line.id ? { ...l, qty: Number(e.target.value) } : l))} />
                         </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>PU HT (FCFA)</label>
+                        <div className="ci-line-pu">
+                          <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>PU HT</label>
                           <input type="number" min={0}
-                            style={{ width: '120px', padding: '7px 10px', fontSize: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', outline: 'none', boxSizing: 'border-box' }}
+                            style={{ width: '100%', padding: '7px 10px', fontSize: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', outline: 'none', boxSizing: 'border-box' }}
                             value={line.unitPrice} onChange={(e) => setLines((p) => p.map((l) => l.id === line.id ? { ...l, unitPrice: Number(e.target.value) } : l))} />
                         </div>
-                        <div style={{ textAlign: 'right' }}>
+                        <div className="ci-line-net" style={{ textAlign: 'right' }}>
                           <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>Net HT</div>
                           <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', whiteSpace: 'nowrap' }}>{fmtFCFA(netHT)}</div>
                         </div>
@@ -229,7 +241,7 @@ export default function CreateInvoicePage() {
                           disabled={lines.length === 1}
                           style={{ background: 'none', border: 'none', cursor: lines.length === 1 ? 'not-allowed' : 'pointer', color: '#ef4444', fontSize: '18px', lineHeight: 1, padding: '4px', opacity: lines.length === 1 ? 0.3 : 1 }}>×</button>
                       </div>
-                      <div style={{ display: 'flex', gap: '16px' }}>
+                      <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
                         <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#64748b', fontWeight: 500 }}>
                           Remise %
                           <input type="number" min={0} max={100}
@@ -251,7 +263,7 @@ export default function CreateInvoicePage() {
           </div>
 
           {/* Right — Summary & Actions */}
-          <div style={{ width: '280px', flexShrink: 0, position: 'sticky', top: '20px' }}>
+          <div className="ci-summary" style={{ width: '280px', flexShrink: 0, position: 'sticky', top: '20px' }}>
             <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
               <p style={{ margin: '0 0 14px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>3. Récapitulatif</p>
 

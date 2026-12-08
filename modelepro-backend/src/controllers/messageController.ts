@@ -6,11 +6,12 @@ import { Message } from '../models/Message';
 import { Notification } from '../models/Notification';
 import { User } from '../models/User';
 import { Artisan } from '../models/Artisan';
-import { uploadBufferToCloudinary } from '../services/uploadService';
+import { saveImageLocally } from '../services/localUploadService';
 
 interface MulterFileLike {
   originalname: string;
   buffer: Buffer;
+  mimetype: string;
 }
 
 export const sendMessage = async (req: AuthenticatedRequest, res: Response): Promise<any> => {
@@ -54,7 +55,7 @@ export const sendMessage = async (req: AuthenticatedRequest, res: Response): Pro
     let photoUrl: string | null = null;
     const file = req.file as MulterFileLike | undefined;
     if (file?.buffer) {
-      photoUrl = await uploadBufferToCloudinary(file.buffer, 'messages');
+      photoUrl = await saveImageLocally(file.buffer, file.mimetype, 'messages');
     }
 
     const hasText = typeof texte === 'string' && texte.trim().length > 0;

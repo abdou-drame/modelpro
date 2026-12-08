@@ -85,6 +85,15 @@ export default function StockOverviewPage() {
     return items.filter((item) => item.seuilAlerte != null && item.quantite < item.seuilAlerte)
   }, [items, lowOnly])
 
+  const handleExport = async () => {
+    try {
+      const res = await stockApi.export()
+      const url = URL.createObjectURL(res.data as Blob)
+      const a = document.createElement('a'); a.href = url; a.download = 'stock.csv'; a.click()
+      URL.revokeObjectURL(url)
+    } catch { alert('Erreur lors de l\'export.') }
+  }
+
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
       <style>{`
@@ -110,7 +119,12 @@ export default function StockOverviewPage() {
           </p>
         </div>
         {canWriteStock && (
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button onClick={handleExport}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Exporter CSV
+            </button>
             <button
               type="button" onClick={openInventaire}
               style={{ padding: '9px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer' }}>

@@ -364,9 +364,9 @@ const FEATURES = [
 ]
 
 const PLANS = [
-  { name: 'Essentiel', price: '15 000', desc: 'Pour les petites structures.', features: ['3 utilisateurs', 'CRM basique', 'Devis & factures', 'Stock & catalogue'], highlight: false, cta: 'Commencer' },
-  { name: 'Pro', price: '35 000', desc: 'Pour les PME en croissance.', features: ['10 utilisateurs', 'Pipeline CRM', 'Avoirs & relances', 'Alertes de stock', 'Analyse financière', 'Simulations'], highlight: true, cta: 'Essai gratuit 14j' },
-  { name: 'Business', price: '75 000', desc: 'Pour les grandes structures.', features: ['Utilisateurs illimités', 'Multi-sites', 'API access', 'Toutes fonctionnalités Pro', 'Support prioritaire'], highlight: false, cta: 'Contacter' },
+  { name: 'Essentiel', price: '5 000', desc: 'Pour les petites structures.', features: ['3 utilisateurs', 'CRM basique', 'Devis & factures', 'Stock & catalogue'], highlight: false, cta: 'Commencer' },
+  { name: 'Pro', price: '10 000', desc: 'Pour les PME en croissance.', features: ['10 utilisateurs', 'Pipeline CRM', 'Avoirs & relances', 'Alertes de stock', 'Analyse financière', 'Simulations'], highlight: true, cta: 'Essai gratuit 14j' },
+  { name: 'Business', price: '20 000', desc: 'Pour les grandes structures.', features: ['Utilisateurs illimités', 'Multi-sites', 'API access', 'Toutes fonctionnalités Pro', 'Support prioritaire'], highlight: false, cta: 'Contacter' },
 ]
 
 const STATS = [
@@ -443,6 +443,14 @@ export default function LandingPage() {
 
   return (
     <div style={{ background: 'var(--color-background)', color: 'var(--color-text)', fontFamily: 'var(--font-sans)' }}>
+      <style>{`
+        .lp-nav-links { display: flex; gap: 28px; font-size: 14px; font-weight: 500; }
+        .lp-nav-login { display: flex; }
+        @media(max-width: 768px) { .lp-nav-links { display: none !important; } }
+        @media(max-width: 420px) { .lp-nav-login { display: none !important; } }
+        .lp-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; text-align: center; }
+        @media(max-width: 640px) { .lp-stats-grid { grid-template-columns: repeat(2, 1fr); gap: 24px; } }
+      `}</style>
 
       {/* ── Hero ── */}
       <section style={{ position: 'relative', overflow: 'hidden', background: 'var(--color-sidebar-bg)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -464,15 +472,10 @@ export default function LandingPage() {
         {/* Navbar */}
         <nav style={{ position: 'relative', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 clamp(20px, 5vw, 48px)', height: '64px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg width="16" height="16" viewBox="0 0 32 32" fill="none">
-                <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <span style={{ color: '#fff', fontWeight: 700, fontSize: '17px', letterSpacing: '-0.3px' }}>Naatalix</span>
+            <img src="/logo.png" alt="Naatalix" style={{ height: '36px', width: 'auto' }} />
           </div>
 
-          <div style={{ display: 'flex', gap: '28px', fontSize: '14px', fontWeight: 500 }}>
+          <div className="lp-nav-links">
             {['Fonctionnalités', 'Tarifs', 'À propos'].map((l, i) => (
               <a key={i} href={['#fonctionnalites', '#tarifs', '#a-propos'][i]}
                 style={{ color: 'rgba(255,255,255,0.55)', textDecoration: 'none', transition: 'color 0.2s' }}
@@ -484,7 +487,7 @@ export default function LandingPage() {
           </div>
 
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            <Link to="/login" style={{ fontSize: '14px', fontWeight: 500, color: 'rgba(255,255,255,0.7)', textDecoration: 'none', padding: '8px 14px', borderRadius: '8px', transition: 'color 0.2s' }}
+            <Link to="/login" className="lp-nav-login" style={{ fontSize: '14px', fontWeight: 500, color: 'rgba(255,255,255,0.7)', textDecoration: 'none', padding: '8px 14px', borderRadius: '8px', transition: 'color 0.2s' }}
               onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fff')}
               onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.7)')}>
               Connexion
@@ -559,7 +562,7 @@ export default function LandingPage() {
       {/* ── Stats ── */}
       <section style={{ padding: '64px clamp(20px, 5vw, 48px)', background: 'var(--color-sidebar-bg)' }}>
         <div ref={setAnimRef(0) as (el: HTMLDivElement | null) => void}
-          style={{ maxWidth: '800px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '32px', textAlign: 'center' }}>
+          className="lp-stats-grid" style={{ maxWidth: '800px', margin: '0 auto' }}>
           {STATS.map((s, i) => (
             <div key={i}>
               <p style={{ fontSize: 'clamp(26px, 3.5vw, 36px)', fontWeight: 800, color: '#fff', marginBottom: '4px' }}>{s.value}</p>
@@ -666,12 +669,7 @@ export default function LandingPage() {
       <footer style={{ padding: '24px clamp(20px, 5vw, 48px)', background: 'var(--color-sidebar-bg)', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="12" height="12" viewBox="0 0 32 32" fill="none">
-                <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <span style={{ color: '#fff', fontWeight: 600, fontSize: '14px' }}>Naatalix</span>
+            <img src="/logo.png" alt="Naatalix" style={{ height: '28px', width: 'auto' }} />
           </div>
           <div style={{ display: 'flex', gap: '20px', fontSize: '13px' }}>
             {['CGU', 'Confidentialité', 'Support'].map((l, i) => (

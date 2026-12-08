@@ -103,7 +103,7 @@ export default function StockMovementPage() {
   const activeMeta = MOVEMENT_TYPES.find((m) => m.id === type)!
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .sm-input, .sm-select, .sm-textarea {
           width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid #e2e8f0;
@@ -140,7 +140,7 @@ export default function StockMovementPage() {
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
             <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>Nouveau mouvement</span>
           </div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b', lineHeight: 1.1 }}>Mouvement de stock</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b', lineHeight: 1.1 }}>Mouvement de stock</h1>
         </div>
       </div>
 
@@ -150,7 +150,7 @@ export default function StockMovementPage() {
           {/* Type de mouvement */}
           <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
             <p style={{ margin: '0 0 14px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Type de mouvement</p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+            <div className="sm-grid-3">
               {MOVEMENT_TYPES.map((t) => {
                 const checked = type === t.id
                 return (
@@ -181,7 +181,7 @@ export default function StockMovementPage() {
           {/* Produit + Site */}
           <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
             <p style={{ margin: '0 0 14px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Produit & Site</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div className="sm-grid-2">
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Produit *</label>
                 <select
@@ -224,7 +224,7 @@ export default function StockMovementPage() {
           {/* Quantité */}
           <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
             <p style={{ margin: '0 0 14px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Quantité & Coût</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div className="sm-grid-2">
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Quantité *</label>
                 <input
@@ -294,7 +294,7 @@ export default function StockMovementPage() {
           )}
 
           {/* Actions */}
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', paddingBottom: '8px' }}>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap', paddingBottom: '8px' }}>
             <button type="button" onClick={() => navigate('/stock')}
               style={{ padding: '10px 20px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '13px', fontWeight: 600, color: '#64748b', cursor: 'pointer' }}>
               Annuler
@@ -302,7 +302,7 @@ export default function StockMovementPage() {
             <button
               type="submit"
               disabled={mutation.isPending || !productId || !siteId}
-              style={{ padding: '10px 24px', borderRadius: '10px', border: 'none', background: activeMeta.activeBg, color: '#fff', fontSize: '13px', fontWeight: 700, cursor: mutation.isPending || !productId || !siteId ? 'not-allowed' : 'pointer', opacity: mutation.isPending || !productId || !siteId ? 0.65 : 1, display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+              style={{ padding: '10px 24px', borderRadius: '10px', border: 'none', background: activeMeta.activeBg, color: '#fff', fontSize: '13px', fontWeight: 700, cursor: mutation.isPending || !productId || !siteId ? 'not-allowed' : 'pointer', opacity: mutation.isPending || !productId || !siteId ? 0.65 : 1, display: 'inline-flex', alignItems: 'center', gap: '7px', whiteSpace: 'nowrap' }}>
               {mutation.isPending ? 'Enregistrement…' : (
                 <>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><polyline points="20 6 9 17 4 12"/></svg>

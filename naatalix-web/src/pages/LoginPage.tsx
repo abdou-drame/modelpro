@@ -1,11 +1,11 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeSlash, CheckCircle } from '@phosphor-icons/react'
+import { Eye, EyeSlash, CheckCircle, Phone, EnvelopeSimple } from '@phosphor-icons/react'
 import { authApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 
 type Step = 'credentials' | 'otp'
-type ErrorType = null | 'invalid' | 'suspended'
+type IdentifierMode = 'phone' | 'email'
 
 const BRAND_FEATURES = [
   'CRM & pipeline commercial',
@@ -18,23 +18,27 @@ const BRAND_FEATURES = [
 export default function LoginPage() {
   const navigate = useNavigate()
   const setAuth = useAuthStore((s) => s.setAuth)
+  const token = useAuthStore((s) => s.token)
 
+  useEffect(() => { if (token) navigate('/dashboard', { replace: true }) }, [token, navigate])
+
+  const [mode, setMode] = useState<IdentifierMode>('phone')
   const [step, setStep] = useState<Step>('credentials')
-  const [telephone, setTelephone] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [otp, setOtp] = useState(['', '', '', '', '', ''])
   const [pendingTempToken, setPendingTempToken] = useState<string | null>(null)
-  const [errorType, setErrorType] = useState<ErrorType>(null)
+  const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const otpRefs = useRef<(HTMLInputElement | null)[]>([])
 
   async function handleLoginSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setErrorType(null)
+    setError(null)
     setLoading(true)
     try {
-      const { data } = await authApi.login(telephone, password)
+      const { data } = await authApi.login(identifier, password)
       if (data.requiresTwoFactor && data.tempToken) {
         setPendingTempToken(data.tempToken)
         setStep('otp')
@@ -44,7 +48,11 @@ export default function LoginPage() {
       }
     } catch (err: any) {
       const status = err?.response?.status
-      setErrorType(status === 403 ? 'suspended' : 'invalid')
+      if (status === 403) {
+        setError('Votre compte a été suspendu. Contactez votre administrateur ou le support ATAABA.')
+      } else {
+        setError('Identifiants incorrects. Vérifiez votre ' + (mode === 'phone' ? 'numéro de téléphone' : 'adresse email') + ' et votre mot de passe.')
+      }
     } finally {
       setLoading(false)
     }
@@ -67,30 +75,30 @@ export default function LoginPage() {
   async function handleOtpSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!pendingTempToken) return
-    setErrorType(null)
+    setError(null)
     setLoading(true)
     try {
       const { data } = await authApi.verifyOtp(pendingTempToken, otp.join(''))
       setAuth(data.token, data.user, data.company)
       navigate('/dashboard')
     } catch {
-      setErrorType('invalid')
+      setError('Code incorrect ou expiré. Vérifiez et réessayez.')
     } finally {
       setLoading(false)
     }
   }
 
+  function switchMode(m: IdentifierMode) {
+    setMode(m)
+    setIdentifier('')
+    setError(null)
+  }
+
   const inputStyle: React.CSSProperties = {
-    width: '100%',
-    padding: '11px 14px',
-    borderRadius: '10px',
-    border: '1px solid var(--color-border)',
-    background: 'var(--color-surface)',
-    color: 'var(--color-text)',
-    fontSize: '14px',
-    outline: 'none',
-    transition: 'border-color 0.15s',
-    boxSizing: 'border-box',
+    width: '100%', padding: '11px 14px', borderRadius: '10px',
+    border: '1px solid var(--color-border)', background: 'var(--color-surface)',
+    color: 'var(--color-text)', fontSize: '14px', outline: 'none',
+    transition: 'border-color 0.15s', boxSizing: 'border-box',
   }
 
   return (
@@ -113,20 +121,11 @@ export default function LoginPage() {
         flexDirection: 'column', justifyContent: 'space-between',
         padding: '40px 40px 32px',
       }}>
-        {/* Logo — cliquable → landing */}
         <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '12px', textDecoration: 'none' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
-              <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div>
-            <div style={{ color: '#fff', fontWeight: 700, fontSize: '18px', lineHeight: 1 }}>Naatalix</div>
-            <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', marginTop: '2px' }}>par ATAABA</div>
-          </div>
+          <img src="/logo.png" alt="Naatalix" style={{ height: '44px', width: 'auto' }} />
+          <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', marginTop: '2px' }}>par ATAABA</div>
         </Link>
 
-        {/* Tagline + features */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           <div>
             <h2 style={{ color: '#fff', fontSize: '28px', fontWeight: 800, lineHeight: 1.2, marginBottom: '12px', letterSpacing: '-0.4px' }}>
@@ -136,7 +135,6 @@ export default function LoginPage() {
               La plateforme de gestion pensée pour les entreprises d'Afrique de l'Ouest.
             </p>
           </div>
-
           <ul style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: 0, listStyle: 'none' }}>
             {BRAND_FEATURES.map((f, i) => (
               <li key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: 'rgba(255,255,255,0.65)' }}>
@@ -155,14 +153,8 @@ export default function LoginPage() {
       {/* Right form panel */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 'clamp(24px, 5vw, 48px)', background: 'var(--color-background)', overflowY: 'auto', minHeight: '100vh' }}>
 
-        {/* Mobile logo — cliquable → landing */}
         <Link to="/" className="login-mobile-logo" style={{ alignItems: 'center', gap: '10px', marginBottom: '32px', textDecoration: 'none' }}>
-          <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="17" height="17" viewBox="0 0 32 32" fill="none">
-              <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <span style={{ fontWeight: 700, fontSize: '17px', color: 'var(--color-text)' }}>Naatalix</span>
+          <img src="/logo.png" alt="Naatalix" style={{ height: '36px', width: 'auto' }} />
         </Link>
 
         <div style={{ width: '100%', maxWidth: '400px' }}>
@@ -178,34 +170,52 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              {errorType === 'invalid' && (
+              {/* Toggle phone / email */}
+              <div style={{ display: 'flex', gap: '8px', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '4px' }}>
+                {(['phone', 'email'] as IdentifierMode[]).map((m) => (
+                  <button key={m} type="button" onClick={() => switchMode(m)}
+                    style={{ flex: 1, padding: '7px', borderRadius: '7px', border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', transition: 'background 0.15s, color 0.15s',
+                      background: mode === m ? 'var(--color-primary)' : 'transparent',
+                      color: mode === m ? '#fff' : 'var(--color-text-muted)',
+                    }}>
+                    {m === 'phone' ? <Phone size={14} weight="bold" /> : <EnvelopeSimple size={14} weight="bold" />}
+                    {m === 'phone' ? 'Téléphone' : 'Email'}
+                  </button>
+                ))}
+              </div>
+
+              {error && (
                 <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'var(--color-danger-bg)', border: '1px solid var(--color-danger)', color: 'var(--color-danger-text)', fontSize: '13px', lineHeight: 1.5 }}>
-                  <strong>Identifiants incorrects.</strong> Vérifiez votre numéro et votre mot de passe.
-                </div>
-              )}
-              {errorType === 'suspended' && (
-                <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning)', color: 'var(--color-warning-text)', fontSize: '13px', lineHeight: 1.5 }}>
-                  <strong>Compte suspendu.</strong> Contactez votre administrateur ou le support ATAABA.
+                  {error}
                 </div>
               )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)' }}>Numéro de téléphone</span>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)' }}>
+                    {mode === 'phone' ? 'Numéro de téléphone' : 'Adresse email'}
+                  </span>
                   <input
-                    type="tel"
+                    key={mode}
+                    type={mode === 'phone' ? 'tel' : 'email'}
                     required
-                    value={telephone}
-                    onChange={(e) => setTelephone(e.target.value)}
-                    placeholder="+221 77 000 00 00"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder={mode === 'phone' ? '+221 77 000 00 00' : 'contact@monentreprise.sn'}
                     style={inputStyle}
                     onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
                     onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')}
+                    autoFocus
                   />
                 </label>
 
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)' }}>Mot de passe</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)' }}>Mot de passe</span>
+                    <Link to="/forgot-password" style={{ fontSize: '12px', color: 'var(--color-primary)', textDecoration: 'none', fontWeight: 500 }}>
+                      Mot de passe oublié ?
+                    </Link>
+                  </div>
                   <div style={{ position: 'relative' }}>
                     <input
                       type={showPassword ? 'text' : 'password'}
@@ -245,13 +255,13 @@ export default function LoginPage() {
                   Vérification en deux étapes
                 </h1>
                 <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-                  Un code à 6 chiffres a été envoyé à votre numéro de téléphone.
+                  Un code à 6 chiffres a été envoyé à votre adresse email.
                 </p>
               </div>
 
-              {errorType === 'invalid' && (
+              {error && (
                 <div style={{ padding: '12px 14px', borderRadius: '10px', background: 'var(--color-danger-bg)', border: '1px solid var(--color-danger)', color: 'var(--color-danger-text)', fontSize: '13px' }}>
-                  Code incorrect. Vérifiez et réessayez.
+                  {error}
                 </div>
               )}
 
@@ -282,7 +292,7 @@ export default function LoginPage() {
                 {loading ? 'Vérification...' : 'Confirmer'}
               </button>
 
-              <button type="button" onClick={() => { setStep('credentials'); setOtp(['', '', '', '', '', '']); setErrorType(null) }}
+              <button type="button" onClick={() => { setStep('credentials'); setOtp(['', '', '', '', '', '']); setError(null) }}
                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-secondary)', fontSize: '13px', textDecoration: 'underline' }}>
                 Retour à la connexion
               </button>

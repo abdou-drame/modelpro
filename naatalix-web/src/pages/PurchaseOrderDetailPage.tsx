@@ -58,8 +58,10 @@ export default function PurchaseOrderDetailPage() {
     enabled: !!numId,
   })
 
+  const sendMutation    = useMutation({ mutationFn: () => purchaseOrdersApi.send(numId),    onSuccess: invalidate })
   const confirmMutation = useMutation({ mutationFn: () => purchaseOrdersApi.confirm(numId), onSuccess: invalidate })
   const receiveMutation = useMutation({ mutationFn: () => purchaseOrdersApi.receive(numId), onSuccess: invalidate })
+  const cancelMutation  = useMutation({ mutationFn: () => purchaseOrdersApi.cancel(numId),  onSuccess: invalidate })
 
   const payMutation = useMutation({
     mutationFn: (data: PurchasePaymentPayload) => purchaseOrdersApi.recordPayment(numId, data),
@@ -121,11 +123,16 @@ export default function PurchaseOrderDetailPage() {
         }
         .pod-line-row:hover { background: #f8fafc; }
         .pod-line-row { transition: background 0.12s; }
+        .pod-action-btns { display:flex; gap:8px; flex-wrap:wrap; flex-shrink:0; }
+        @media(max-width:540px) {
+          .pod-action-btns { width:100%; order:3; }
+          .pod-action-btns button { flex:1; min-width:0; justify-content:center; }
+        }
       `}</style>
 
       {/* Header */}
-      <div style={{ background: '#fff', borderBottom: '1px solid #e9edf5', padding: '16px 24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+      <div style={{ background: '#fff', borderBottom: '1px solid #e9edf5', padding: 'clamp(10px,2.5vw,16px) clamp(12px,3vw,24px)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
           <button type="button" onClick={() => navigate('/purchase-orders')}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '36px', height: '36px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#f8fafc', cursor: 'pointer', flexShrink: 0, color: '#64748b' }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -139,36 +146,53 @@ export default function PurchaseOrderDetailPage() {
               <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>{p.numero}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b' }}>{p.numero}</h1>
+              <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>{p.numero}</h1>
               <span style={{ padding: '3px 10px', borderRadius: '100px', fontSize: '11px', fontWeight: 700, background: badge.bg, color: badge.color }}>{badge.label}</span>
               {isOverdue && <span style={{ padding: '3px 10px', borderRadius: '100px', fontSize: '11px', fontWeight: 700, background: '#fee2e2', color: '#ef4444' }}>En retard</span>}
               {supplier && <span style={{ fontSize: '12px', color: '#64748b' }}>{supplier.nom}</span>}
             </div>
           </div>
           {canWriteStock && (
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', flexShrink: 0 }}>
+            <div className="pod-action-btns">
+              {p.statut === 'brouillon' && (
+                <button onClick={() => sendMutation.mutate()} disabled={sendMutation.isPending}
+                  style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#eff6ff', color: '#3b82f6', fontSize: '12px', fontWeight: 700, cursor: 'pointer', opacity: sendMutation.isPending ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                  {sendMutation.isPending ? 'Envoi…' : 'Envoyer'}
+                </button>
+              )}
               {p.statut === 'envoyee' && (
                 <button onClick={() => confirmMutation.mutate()} disabled={confirmMutation.isPending}
-                  style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#fef9c3', color: '#d97706', fontSize: '12px', fontWeight: 700, cursor: 'pointer', opacity: confirmMutation.isPending ? 0.6 : 1 }}>
-                  Confirmer réception
+                  style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#fef9c3', color: '#d97706', fontSize: '12px', fontWeight: 700, cursor: 'pointer', opacity: confirmMutation.isPending ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  {confirmMutation.isPending ? 'Confirmation…' : 'Confirmer réception'}
                 </button>
               )}
               {p.statut === 'confirmee' && (
                 <button onClick={() => receiveMutation.mutate()} disabled={receiveMutation.isPending}
-                  style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#dcfce7', color: '#16a34a', fontSize: '12px', fontWeight: 700, cursor: 'pointer', opacity: receiveMutation.isPending ? 0.6 : 1 }}>
-                  Marquer reçu
+                  style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#dcfce7', color: '#16a34a', fontSize: '12px', fontWeight: 700, cursor: 'pointer', opacity: receiveMutation.isPending ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12H2l10-10 10 10h-3"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><rect x="9" y="12" width="6" height="9"/></svg>
+                  {receiveMutation.isPending ? 'Enregistrement…' : 'Marquer reçu'}
                 </button>
               )}
               {canPay && (
                 <button onClick={() => { setPayForm({ montant: solde, moyen: 'virement', reference: '' }); setShowPayModal(true) }}
-                  style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                  style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
                   Paiement
+                </button>
+              )}
+              {['brouillon', 'envoyee'].includes(p.statut) && (
+                <button onClick={() => { if (confirm('Annuler ce bon de commande ?')) cancelMutation.mutate() }} disabled={cancelMutation.isPending}
+                  style={{ padding: '8px 16px', borderRadius: '10px', border: '1px solid #fee2e2', background: '#fff5f5', color: '#ef4444', fontSize: '12px', fontWeight: 700, cursor: 'pointer', opacity: cancelMutation.isPending ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  Annuler
                 </button>
               )}
               <button onClick={() => purchaseOrdersApi.getPdf(numId).then((r) => {
                 const url = URL.createObjectURL(r.data as Blob)
                 Object.assign(document.createElement('a'), { href: url, download: `${p.numero}.pdf` }).click()
-              })} style={{ padding: '8px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}>
+              })} style={{ padding: '8px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 PDF
               </button>
@@ -177,7 +201,7 @@ export default function PurchaseOrderDetailPage() {
         </div>
       </div>
 
-      <div style={{ flex: 1, padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ flex: 1, padding: 'clamp(12px,3vw,24px)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Top cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: '16px' }}>
           {/* Infos */}
@@ -187,7 +211,7 @@ export default function PurchaseOrderDetailPage() {
               {supplier && (
                 <div style={{ gridColumn: '1/-1' }}>
                   <dt style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 700 }}>Fournisseur</dt>
-                  <dd style={{ margin: '3px 0 0', fontSize: '13px', fontWeight: 700, color: '#1e293b', cursor: 'pointer', color: 'var(--color-primary)' } as any}
+                  <dd style={{ margin: '3px 0 0', fontSize: '13px', fontWeight: 700, cursor: 'pointer', color: 'var(--color-primary)' } as any}
                     onClick={() => navigate(`/suppliers/${supplier.id}`)}>
                     {supplier.nom}
                   </dd>
@@ -249,7 +273,8 @@ export default function PurchaseOrderDetailPage() {
             )}
             {canPay && (
               <button onClick={() => { setPayForm({ montant: solde, moyen: 'virement', reference: '' }); setShowPayModal(true) }}
-                style={{ marginTop: '14px', width: '100%', padding: '10px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
+                style={{ marginTop: '14px', width: '100%', padding: '10px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
                 Enregistrer un paiement
               </button>
             )}
@@ -257,7 +282,7 @@ export default function PurchaseOrderDetailPage() {
         </div>
 
         {/* Lignes */}
-        <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '14px', boxShadow: '0 1px 3px rgba(0,0,0,.04)', overflow: 'hidden' }}>
+        <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '14px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', borderBottom: '1px solid #e9edf5' }}>
             <h2 style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>Articles commandés ({lignes.length})</h2>
             {canEdit && (
@@ -267,11 +292,12 @@ export default function PurchaseOrderDetailPage() {
           {lignes.length === 0 ? (
             <div style={{ padding: '32px', textAlign: 'center', fontSize: '13px', color: '#94a3b8' }}>Aucun article.{canEdit && ' Ajoutez-en un.'}</div>
           ) : (
+            <div style={{ overflowX: 'auto', scrollbarWidth: 'none' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '480px' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e9edf5' }}>
                   {['Produit', 'Qté', 'P.U. HT', 'Total HT', ...(canEdit ? [''] : [])].map((h, i) => (
-                    <th key={i} style={{ padding: '10px 16px', textAlign: i >= 1 && i <= 3 ? 'right' : 'left', fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{h}</th>
+                    <th key={i} style={{ padding: '10px 16px', textAlign: i >= 1 && i <= 3 ? 'right' : 'left', fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -304,6 +330,7 @@ export default function PurchaseOrderDetailPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
 
