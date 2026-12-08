@@ -50,12 +50,7 @@ export default function SupportPage() {
       {/* Header */}
       <header style={{ background: '#fff', borderBottom: '1px solid #e9edf5', padding: '0 clamp(16px,4vw,48px)', height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 30 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '34px', height: '34px', borderRadius: '8px', background: 'var(--color-primary, #6366f1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="16" height="16" viewBox="0 0 32 32" fill="none">
-              <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <span style={{ fontWeight: 800, fontSize: '15px', color: '#1e293b' }}>Naatalix</span>
+          <img src="/logo.png" alt="Naatalix" style={{ height: '34px', width: 'auto' }} />
         </div>
         <button onClick={() => navigate(backHref)}
           style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--color-primary, #6366f1)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>
@@ -83,22 +78,22 @@ export default function SupportPage() {
               {
                 Icon: EnvelopeSimple,
                 label: 'Email',
-                value: 'support@ataaba.sn',
-                href: `mailto:support@ataaba.sn?subject=Support Naatalix${user ? ` — ${user.nom}` : ''}`,
+                value: 'contact@ataabaexpertise.com',
+                href: `mailto:contact@ataabaexpertise.com?subject=Support Naatalix${user ? ` — ${user.nom}` : ''}`,
                 bg: '#ede9fe', color: '#6d28d9',
               },
               {
                 Icon: WhatsappLogo,
                 label: 'WhatsApp',
-                value: '+221 77 000 00 00',
-                href: 'https://wa.me/221770000000',
+                value: '+221 78 751 72 72',
+                href: 'https://wa.me/221787517272',
                 bg: '#dcfce7', color: '#15803d',
               },
               {
                 Icon: Globe,
                 label: 'Site web',
-                value: 'ataaba.sn',
-                href: 'https://ataaba.sn',
+                value: 'ataabaexpertise.org',
+                href: 'https://ataabaexpertise.org',
                 bg: '#dbeafe', color: '#1d4ed8',
               },
             ].map(({ Icon, label, value, href, bg, color }) => (

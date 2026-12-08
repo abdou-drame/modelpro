@@ -43,6 +43,9 @@ import { Company } from './Company';
   // instantanément invalide, sur tous les appareils (pas de session par appareil trackée) — une
   // reconnexion normale (login) émet un nouveau jeton avec la valeur à jour.
   declare sessionVersion: number;
+  declare hasSeenOnboarding: boolean;
+  declare passwordResetToken: string | null;
+  declare passwordResetExpiresAt: Date | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -132,6 +135,19 @@ User.init(
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
+    },
+    hasSeenOnboarding: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    passwordResetToken: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    passwordResetExpiresAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
     },
   },
   {

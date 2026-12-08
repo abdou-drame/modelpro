@@ -5,10 +5,11 @@ import { companyApi, sitesApi } from '@/lib/api'
 import type { Company, CompanyUser, Site, CreateMemberPayload } from '@/lib/api'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useAuthStore } from '@/store/authStore'
+import { useThemeStore, THEMES } from '@/store/themeStore'
 import {
   Buildings, Users, MapPin, ShieldCheck, CreditCard, ClockCounterClockwise,
   PencilSimple, Plus, ArrowRight, CheckCircle, Star, ArrowSquareOut, Trash,
-  Eye, EyeSlash,
+  Eye, EyeSlash, Check, Palette,
 } from '@phosphor-icons/react'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -37,19 +38,19 @@ const COMPANY_ROLES = ['admin', 'manager', 'commercial', 'finance', 'stock', 're
 const PLANS = [
   {
     code: 'essentiel', nom: 'Essentiel',
-    prixMensuel: 15_000, prixAnnuel: 150_000,
+    prixMensuel: 5_000, prixAnnuel: 50_000,
     maxUsers: '3 utilisateurs', maxSites: '1 site',
     features: ['Clients & Prospects', 'Devis & Commandes', 'Factures', 'Gestion des stocks', 'Fournisseurs & bons de commande', 'Dashboard basique', 'Support par email'],
   },
   {
     code: 'pro', nom: 'Pro',
-    prixMensuel: 35_000, prixAnnuel: 350_000,
+    prixMensuel: 10_000, prixAnnuel: 100_000,
     maxUsers: '10 utilisateurs', maxSites: '3 sites', highlight: true,
     features: ['Tout Essentiel', 'Pipeline commercial (CRM)', 'Alertes de rupture de stock', 'Valorisation du stock', 'Score de santé financière avancé', 'Relances clients assistées', 'Avoirs', 'Support prioritaire'],
   },
   {
     code: 'business', nom: 'Business',
-    prixMensuel: 75_000, prixAnnuel: 750_000,
+    prixMensuel: 20_000, prixAnnuel: 200_000,
     maxUsers: 'Utilisateurs illimités', maxSites: 'Sites illimités',
     features: ['Tout Pro', 'Reporting multi-sites', 'Reporting par utilisateur', 'Accès API', 'Account manager dédié'],
   },
@@ -74,15 +75,40 @@ const ACTION_LABEL: Record<string, string> = {
 }
 
 // ── Tab types ────────────────────────────────────────────────────────────────
-type TabId = 'company' | 'team' | 'sites' | 'security' | 'subscription' | 'journal'
+type TabId = 'company' | 'team' | 'sites' | 'security' | 'subscription' | 'journal' | 'appearance'
 const TABS: { id: TabId; label: string; Icon: React.ElementType }[] = [
   { id: 'company',      label: 'Entreprise',  Icon: Buildings },
   { id: 'team',         label: 'Équipe',      Icon: Users },
   { id: 'sites',        label: 'Sites',       Icon: MapPin },
   { id: 'security',     label: 'Sécurité',    Icon: ShieldCheck },
   { id: 'subscription', label: 'Abonnement',  Icon: CreditCard },
+  { id: 'appearance',   label: 'Apparence',   Icon: Palette },
   { id: 'journal',      label: 'Journal',     Icon: ClockCounterClockwise },
 ]
+
+// ── Theme selector component ──────────────────────────────────────────────────
+function ThemeSelector() {
+  const { themeId, setTheme } = useThemeStore()
+  return (
+    <div style={cardCls}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
+        <Palette size={15} weight="bold" color="#94a3b8" />
+        <p style={{ ...sectionLabel, margin: 0 }}>Thème de couleur</p>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+        {THEMES.map((t) => (
+          <button key={t.id} onClick={() => setTheme(t.id)} title={t.name}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <div style={{ position: 'relative', width: '40px', height: '40px', borderRadius: '50%', background: t.primary, boxShadow: themeId === t.id ? `0 0 0 3px #fff, 0 0 0 5px ${t.primary}` : '0 2px 6px rgba(0,0,0,.18)', transition: 'box-shadow 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {themeId === t.id && <Check size={18} weight="bold" color="#fff" />}
+            </div>
+            <span style={{ fontSize: '10px', fontWeight: 600, color: themeId === t.id ? 'var(--color-primary)' : '#94a3b8', whiteSpace: 'nowrap' }}>{t.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 // ── Shared input style ────────────────────────────────────────────────────────
 const inputCls = {
@@ -101,6 +127,8 @@ const btnOutline: React.CSSProperties = { padding: '9px 20px', borderRadius: '10
 export default function SettingsPage() {
   const { isAdmin } = usePermissions()
   const companyFromStore = useAuthStore((s) => s.company)
+  const currentUser = useAuthStore((s) => s.user)
+  const refreshUser = useAuthStore((s) => s.refreshUser)
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
 
@@ -109,6 +137,18 @@ export default function SettingsPage() {
   const [editMode, setEditMode] = useState(false)
   const [form, setForm] = useState<Partial<Company>>({})
   const logoInputRef = useRef<HTMLInputElement>(null)
+
+  const [profileEditMode, setProfileEditMode] = useState(false)
+  const [profileForm, setProfileForm] = useState({ nom: '', prenom: '', email: '' })
+
+  const profileMutation = useMutation({
+    mutationFn: (data: { nom?: string; prenom?: string; email?: string }) => companyApi.updateProfile(data),
+    onSuccess: (res) => {
+      refreshUser(res.data)
+      queryClient.invalidateQueries({ queryKey: ['company-members'] })
+      setProfileEditMode(false)
+    },
+  })
 
   const { data: company } = useQuery({
     queryKey: ['company-me'],
@@ -144,38 +184,113 @@ export default function SettingsPage() {
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)' }}>
       <style>{`
         .st-input:focus { border-color: var(--color-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 10%, transparent); }
-        .st-tab:hover { background: #f1f5f9; }
+        .st-tab:hover { background: #e9edf5; }
         .st-tab-active { background: #fff !important; color: var(--color-primary) !important; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
         .st-row:hover { background: #f8fafc; }
         .st-btn-ghost:hover { opacity: 0.8; }
         .st-plan-card:hover { border-color: var(--color-primary) !important; }
+        .st-tab-label { display: inline; }
+        @media(max-width:480px) { .st-tab-label { display: none; } }
       `}</style>
 
       {/* Header */}
-      <div style={{ padding: '20px 24px 0', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+      <div style={{ padding: 'clamp(14px,3vw,20px) clamp(12px,3vw,24px) 0', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b' }}>Paramètres</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>Paramètres</h1>
           <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#94a3b8' }}>Gérez votre espace entreprise</p>
         </div>
       </div>
 
-      <div style={{ padding: '0 24px 24px', display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
+      <div style={{ padding: '0 clamp(12px,3vw,24px) clamp(12px,3vw,24px)', display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
 
-        {/* Tabs */}
-        <div style={{ display: 'flex', gap: '4px', background: '#f1f5f9', borderRadius: '12px', padding: '4px', flexWrap: 'wrap' }}>
+        {/* Tabs — scrollable horizontalement sur mobile */}
+        <div style={{ display: 'flex', gap: '4px', background: '#f1f5f9', borderRadius: '12px', padding: '4px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' as any, scrollbarWidth: 'none' as any }}>
           {TABS.map(({ id, label, Icon }) => (
             <button key={id} className={`st-tab${activeTab === id ? ' st-tab-active' : ''}`}
               onClick={() => setActiveTab(id)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '8px', border: 'none', background: 'transparent', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', transition: 'all 0.15s' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 12px', borderRadius: '8px', border: 'none', background: 'transparent', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', transition: 'all 0.15s', flexShrink: 0, whiteSpace: 'nowrap' }}>
               <Icon size={14} weight="bold" />
-              {label}
+              <span className="st-tab-label">{label}</span>
             </button>
           ))}
         </div>
 
+        {/* ── Onglet Apparence ── */}
+        {activeTab === 'appearance' && <ThemeSelector />}
+
         {/* ── Onglet Entreprise ── */}
         {activeTab === 'company' && company && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* Alerte profil incomplet */}
+            {(!company.ninea || !company.telephone) && (
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '14px 16px', borderRadius: '12px', background: '#fefce8', border: '1px solid #fde047' }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: '1px' }}>
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <div>
+                  <p style={{ margin: '0 0 3px', fontSize: '13px', fontWeight: 700, color: '#854d0e' }}>Profil incomplet</p>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#854d0e' }}>
+                    {[!company.telephone && 'Numéro de téléphone', !company.ninea && 'NINEA'].filter(Boolean).join(' et ')} manquant{(!company.telephone && !company.ninea) ? 's' : ''}.
+                    {isAdmin ? ' Cliquez sur Modifier pour compléter votre profil.' : ' Contactez un administrateur pour compléter le profil.'}
+                  </p>
+                </div>
+              </div>
+            )}
+            {/* Mon profil */}
+            <div style={cardCls}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                <p style={{ ...sectionLabel, margin: 0 }}>Mon profil</p>
+                {!profileEditMode && (
+                  <button type="button" onClick={() => { setProfileForm({ nom: currentUser?.nom ?? '', prenom: currentUser?.prenom ?? '', email: currentUser?.email ?? '' }); setProfileEditMode(true) }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>
+                    <PencilSimple size={13} weight="bold" /> Modifier
+                  </button>
+                )}
+              </div>
+              {profileEditMode ? (
+                <form onSubmit={(e) => { e.preventDefault(); profileMutation.mutate(profileForm) }} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
+                    <div>
+                      <label style={labelCls}>Prénom</label>
+                      <input className="st-input" type="text" value={profileForm.prenom} onChange={(e) => setProfileForm({ ...profileForm, prenom: e.target.value })} style={inputCls} />
+                    </div>
+                    <div>
+                      <label style={labelCls}>Nom</label>
+                      <input className="st-input" type="text" value={profileForm.nom} onChange={(e) => setProfileForm({ ...profileForm, nom: e.target.value })} style={inputCls} />
+                    </div>
+                    <div>
+                      <label style={labelCls}>Email</label>
+                      <input className="st-input" type="email" value={profileForm.email} onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })} style={inputCls} />
+                    </div>
+                  </div>
+                  {profileMutation.isError && (
+                    <p style={{ margin: 0, fontSize: '12px', color: '#dc2626' }}>Erreur lors de la mise à jour.</p>
+                  )}
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    <button type="submit" disabled={profileMutation.isPending} style={{ ...btnPrimary, opacity: profileMutation.isPending ? 0.7 : 1 }}>
+                      {profileMutation.isPending ? 'Enregistrement…' : 'Enregistrer'}
+                    </button>
+                    <button type="button" onClick={() => setProfileEditMode(false)} style={btnOutline}>Annuler</button>
+                  </div>
+                </form>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px' }}>
+                  {[
+                    { label: 'Prénom', value: currentUser?.prenom ?? '—' },
+                    { label: 'Nom', value: currentUser?.nom ?? '—' },
+                    { label: 'Email', value: currentUser?.email ?? '—' },
+                    { label: 'Rôle', value: ROLE_LABEL[currentUser?.companyRole ?? ''] ?? currentUser?.companyRole ?? '—' },
+                  ].map(({ label, value }) => (
+                    <div key={label}>
+                      <p style={{ margin: '0 0 3px', fontSize: '11px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{label}</p>
+                      <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#1e293b' }}>{value}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Logo */}
             <div style={cardCls}>
               <p style={sectionLabel}>Logo de l'entreprise</p>
@@ -277,6 +392,11 @@ export default function SettingsPage() {
           </div>
         )}
 
+        {/* ── Intégrations (dans onglet Entreprise) ── */}
+        {activeTab === 'company' && company && isAdmin && (
+          <PaytrackToggle company={company} />
+        )}
+
         {/* ── Onglet Équipe ── */}
         {activeTab === 'team' && <TeamTab members={members as CompanyUser[]} isLoading={membersLoading} />}
 
@@ -284,13 +404,55 @@ export default function SettingsPage() {
         {activeTab === 'sites' && <SitesTab />}
 
         {/* ── Onglet Sécurité ── */}
-        {activeTab === 'security' && <SecurityTab company={company} />}
+        {activeTab === 'security' && (
+          <div style={{ maxWidth: '560px', width: '100%', margin: '0 auto' }}>
+            <SecurityTab company={company} />
+          </div>
+        )}
 
         {/* ── Onglet Abonnement ── */}
-        {activeTab === 'subscription' && <SubscriptionTab />}
+        {activeTab === 'subscription' && <SubscriptionTab company={company} />}
 
         {/* ── Onglet Journal ── */}
         {activeTab === 'journal' && <ActivityLogTab />}
+      </div>
+    </div>
+  )
+}
+
+// ── PaytrackToggle ────────────────────────────────────────────────────────────
+function PaytrackToggle({ company }: { company: Company }) {
+  const qc = useQueryClient()
+  const paytrackMutation = useMutation({
+    mutationFn: (actif: boolean) => companyApi.updateMe({ paytrackActif: actif } as any),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['company'] }) },
+  })
+
+  const actif = !!company.paytrackActif
+
+  return (
+    <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--color-primary)', flexShrink: 0 }}>
+              <rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>
+            </svg>
+            <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>Paiement en ligne — PayTrack</h3>
+            <span style={{ padding: '2px 8px', borderRadius: '100px', fontSize: '10px', fontWeight: 700, background: actif ? '#dcfce7' : '#f1f5f9', color: actif ? '#16a34a' : '#94a3b8' }}>
+              {actif ? 'Activé' : 'Désactivé'}
+            </span>
+          </div>
+          <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8', maxWidth: '480px' }}>
+            Permet à vos clients de payer leurs factures en ligne via PayTrack. Nécessite que les variables d'environnement <code>PAYTRACK_API_URL</code>, <code>PAYTRACK_API_KEY</code> et <code>PAYTRACK_WEBHOOK_SECRET</code> soient configurées sur le serveur.
+          </p>
+        </div>
+        <button
+          onClick={() => paytrackMutation.mutate(!actif)}
+          disabled={paytrackMutation.isPending}
+          style={{ padding: '8px 20px', borderRadius: '10px', border: 'none', background: actif ? '#fee2e2' : 'var(--color-primary)', color: actif ? '#dc2626' : '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', opacity: paytrackMutation.isPending ? 0.6 : 1, flexShrink: 0 }}>
+          {paytrackMutation.isPending ? '…' : actif ? 'Désactiver' : 'Activer'}
+        </button>
       </div>
     </div>
   )
@@ -410,7 +572,7 @@ function TeamTab({ members, isLoading }: { members: CompanyUser[]; isLoading: bo
                     <tr key={m.id} className="st-row" style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.12s' }}>
                       <td style={{ padding: '12px 16px' }}>
                         <div style={{ fontWeight: 700, fontSize: '13px', color: '#1e293b' }}>{m.prenom} {m.nom}</div>
-                        {m.statut !== 'actif' && <span style={{ fontSize: '10px', color: '#dc2626', fontWeight: 600 }}>{m.statut}</span>}
+                        {(m as any).statut !== 'actif' && <span style={{ fontSize: '10px', color: '#dc2626', fontWeight: 600 }}>{(m as any).statut}</span>}
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         {isAdmin && editingRole === m.id ? (
@@ -515,7 +677,7 @@ function SitesTab() {
         <form onSubmit={(e) => { e.preventDefault(); editSite ? updateMutation.mutate({ id: editSite.id, data: form }) : createMutation.mutate(form) }}
           style={{ background: '#f8fafc', borderRadius: '12px', padding: '16px', border: '1px solid #e9edf5', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <p style={sectionLabel}>{editSite ? 'Modifier le site' : 'Nouveau site'}</p>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
             <div>
               <label style={labelCls}>Nom *</label>
               <input className="st-input" type="text" required value={form.nom}
@@ -571,149 +733,252 @@ function SitesTab() {
 }
 
 // ── SecurityTab ───────────────────────────────────────────────────────────────
+type TwoFactorPhase = 'idle' | 'email-code' | 'totp-qr' | 'totp-code' | 'disable-email-code' | 'disable-totp-code'
+
 function SecurityTab({ company }: { company: Company | undefined }) {
-  const qc = useQueryClient()
-  const currentUser = useAuthStore((s) => s.user)
   const refreshUser = useAuthStore((s) => s.refreshUser)
-  const hasEmail = !!(currentUser?.email)
-  const is2faEnabled = !!(company as any)?.twoFactorEmailEnabled
+  const currentUser = useAuthStore((s) => s.user)
 
-  const [emailInput, setEmailInput] = useState(currentUser?.email ?? '')
-  const [emailEditing, setEmailEditing] = useState(false)
-  const [emailError, setEmailError] = useState('')
-  const [emailSuccess, setEmailSuccess] = useState('')
+  const is2faEnabled = !!(currentUser?.twoFactorEnabled)
+  const method = currentUser?.twoFactorMethod ?? null
+  const companyEmail = company?.email ?? null
 
-  const emailMutation = useMutation({
-    mutationFn: () => companyApi.updateProfile({ email: emailInput }),
-    onSuccess: (res) => {
-      refreshUser({ email: res.data.email ?? undefined })
-      setEmailEditing(false); setEmailError(''); setEmailSuccess('Email enregistré.')
-    },
-    onError: (err: any) => setEmailError(err?.response?.data?.error ?? 'Erreur lors de la mise à jour.'),
-  })
-
-  const [step, setStep] = useState<'idle' | 'sent'>('idle')
+  const [phase, setPhase] = useState<TwoFactorPhase>('idle')
   const [code, setCode] = useState('')
-  const [action, setAction] = useState<'enable' | 'disable' | null>(null)
+  const [qrCode, setQrCode] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  const sendCodeMutation = useMutation({
+  const reset = () => { setPhase('idle'); setCode(''); setQrCode(''); setError('') }
+
+  const on2faSuccess = (data: any, msg: string) => {
+    refreshUser({ twoFactorEnabled: data.twoFactorEnabled, twoFactorMethod: data.twoFactorMethod ?? null })
+    reset(); setSuccess(msg)
+  }
+
+  // ── Email OTP mutations ──
+  const sendEmailMutation = useMutation({
     mutationFn: () => companyApi.send2faEmailCode(),
-    onSuccess: () => { setStep('sent'); setError('') },
+    onSuccess: () => { setPhase('email-code'); setError('') },
     onError: (err: any) => setError(err?.response?.data?.error ?? 'Erreur lors de l\'envoi du code.'),
   })
-  const enableMutation = useMutation({
+  const sendDisableEmailMutation = useMutation({
+    mutationFn: () => companyApi.send2faEmailCode(),
+    onSuccess: () => { setPhase('disable-email-code'); setError('') },
+    onError: (err: any) => setError(err?.response?.data?.error ?? 'Erreur lors de l\'envoi du code.'),
+  })
+  const enableEmailMutation = useMutation({
     mutationFn: (c: string) => companyApi.enable2faEmail(c),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['company-me'] }); setStep('idle'); setCode(''); setAction(null); setSuccess('Authentification par email activée.') },
+    onSuccess: (res) => on2faSuccess(res.data, 'Vérification par email activée.'),
     onError: (err: any) => setError(err?.response?.data?.error ?? 'Code invalide ou expiré.'),
   })
-  const disableMutation = useMutation({
+  const disableEmailMutation = useMutation({
     mutationFn: (c: string) => companyApi.disable2faEmail(c),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['company-me'] }); setStep('idle'); setCode(''); setAction(null); setSuccess('Authentification par email désactivée.') },
+    onSuccess: (res) => on2faSuccess(res.data, 'Vérification par email désactivée.'),
     onError: (err: any) => setError(err?.response?.data?.error ?? 'Code invalide ou expiré.'),
   })
 
-  const handleStart = (act: 'enable' | 'disable') => { setAction(act); setError(''); setSuccess(''); sendCodeMutation.mutate() }
-  const handleVerify = () => { if (!code.trim()) return; setError(''); action === 'enable' ? enableMutation.mutate(code) : disableMutation.mutate(code) }
-  const handleCancel = () => { setStep('idle'); setCode(''); setAction(null); setError('') }
-  const busy = sendCodeMutation.isPending || enableMutation.isPending || disableMutation.isPending
+  // ── TOTP mutations ──
+  const setupTotpMutation = useMutation({
+    mutationFn: () => companyApi.setup2faTotp(),
+    onSuccess: (res) => { setQrCode((res.data as any).qrCode); setPhase('totp-qr'); setError('') },
+    onError: (err: any) => setError(err?.response?.data?.error ?? 'Erreur lors de la configuration.'),
+  })
+  const enableTotpMutation = useMutation({
+    mutationFn: (c: string) => companyApi.enable2faTotp(c),
+    onSuccess: (res) => on2faSuccess(res.data, 'Google Authenticator activé.'),
+    onError: (err: any) => setError(err?.response?.data?.error ?? 'Code invalide. Vérifiez votre application.'),
+  })
+  const disableTotpMutation = useMutation({
+    mutationFn: (c: string) => companyApi.disable2faTotp(c),
+    onSuccess: (res) => on2faSuccess(res.data, 'Google Authenticator désactivé.'),
+    onError: (err: any) => setError(err?.response?.data?.error ?? 'Code invalide. Vérifiez votre application.'),
+  })
+
+  const busy = sendEmailMutation.isPending || sendDisableEmailMutation.isPending ||
+    enableEmailMutation.isPending || disableEmailMutation.isPending ||
+    setupTotpMutation.isPending || enableTotpMutation.isPending || disableTotpMutation.isPending
+
+  const handleVerify = () => {
+    if (!code.trim()) return
+    setError('')
+    if (phase === 'email-code') enableEmailMutation.mutate(code)
+    else if (phase === 'disable-email-code') disableEmailMutation.mutate(code)
+    else if (phase === 'totp-qr' || phase === 'totp-code') enableTotpMutation.mutate(code)
+    else if (phase === 'disable-totp-code') disableTotpMutation.mutate(code)
+  }
+
+  // ── Shared code input block ──
+  const CodeInput = ({ label, resend }: { label: string; resend?: () => void }) => (
+    <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #e9edf5', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>{label}</p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <input className="st-input" type="text" inputMode="numeric" maxLength={6} value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" autoFocus
+          style={{ ...inputCls, width: '120px', textAlign: 'center', letterSpacing: '0.25em', fontFamily: 'monospace', fontSize: '18px', fontWeight: 700 }} />
+        <button onClick={handleVerify} disabled={busy || code.length < 6}
+          style={{ ...btnPrimary, opacity: (busy || code.length < 6) ? 0.6 : 1 }}>
+          {busy ? 'Vérification…' : 'Confirmer'}
+        </button>
+        <button onClick={reset} style={{ fontSize: '12px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}>Annuler</button>
+      </div>
+      {resend && (
+        <button onClick={resend} disabled={busy}
+          style={{ fontSize: '12px', color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontWeight: 600, width: 'fit-content' }}>
+          Renvoyer un code
+        </button>
+      )}
+      {error && <p style={{ margin: 0, fontSize: '12px', color: '#dc2626' }}>{error}</p>}
+    </div>
+  )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* Email personnel */}
-      <div style={cardCls}>
-        <p style={sectionLabel}>Email personnel</p>
-        <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#64748b' }}>Utilisé pour recevoir les codes de vérification (2FA).</p>
-        {emailError && <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#fee2e2', color: '#dc2626', fontSize: '12px', marginBottom: '12px' }}>{emailError}</div>}
-        {emailSuccess && !emailEditing && <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#dcfce7', color: '#15803d', fontSize: '12px', marginBottom: '12px' }}>{emailSuccess}</div>}
-        {emailEditing ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <input className="st-input" type="email" value={emailInput} onChange={(e) => setEmailInput(e.target.value)}
-              placeholder="votre@email.com" style={{ ...inputCls, maxWidth: '320px' }} autoFocus />
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" onClick={() => emailMutation.mutate()} disabled={emailMutation.isPending || !emailInput.trim()}
-                style={{ ...btnPrimary, opacity: (emailMutation.isPending || !emailInput.trim()) ? 0.6 : 1 }}>
-                {emailMutation.isPending ? 'Enregistrement…' : 'Enregistrer'}
-              </button>
-              <button type="button" onClick={() => { setEmailEditing(false); setEmailInput(currentUser?.email ?? ''); setEmailError('') }} style={btnOutline}>Annuler</button>
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '13px', color: '#1e293b' }}>{currentUser?.email ?? <em style={{ color: '#94a3b8', fontStyle: 'normal' }}>Non renseigné</em>}</span>
-            <button type="button" onClick={() => { setEmailEditing(true); setEmailSuccess(''); setEmailError('') }}
-              style={{ fontSize: '12px', color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>
-              {currentUser?.email ? 'Modifier' : 'Ajouter'}
-            </button>
-          </div>
-        )}
+    <div style={cardCls}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+        <p style={{ ...sectionLabel, margin: 0 }}>Authentification à deux facteurs</p>
+        <span style={{ padding: '3px 12px', borderRadius: '100px', fontSize: '11px', fontWeight: 700,
+          background: is2faEnabled ? '#dcfce7' : '#f1f5f9',
+          color: is2faEnabled ? '#15803d' : '#94a3b8' }}>
+          {is2faEnabled ? (method === 'totp' ? '2FA — Authenticator' : '2FA — Email') : '2FA désactivée'}
+        </span>
       </div>
 
-      {/* 2FA */}
-      <div style={cardCls}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-          <p style={{ ...sectionLabel, margin: 0 }}>Authentification à deux facteurs</p>
-          <span style={{ padding: '3px 10px', borderRadius: '100px', fontSize: '11px', fontWeight: 700, background: is2faEnabled ? '#dcfce7' : '#f1f5f9', color: is2faEnabled ? '#15803d' : '#94a3b8' }}>
-            {is2faEnabled ? '2FA activée' : '2FA désactivée'}
-          </span>
+      {success && (
+        <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#dcfce7', color: '#15803d', fontSize: '12px', marginBottom: '14px', fontWeight: 600 }}>{success}</div>
+      )}
+
+      {/* État : 2FA désactivée → choisir la méthode */}
+      {!is2faEnabled && phase === 'idle' && (
+        <>
+          <p style={{ margin: '0 0 16px', fontSize: '13px', color: '#64748b' }}>
+            Ajoutez une deuxième couche de protection à la connexion.
+          </p>
+
+          {!companyEmail && (
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '12px 14px', borderRadius: '10px', background: '#fef9c3', border: '1px solid #fde047', fontSize: '12px', color: '#854d0e', marginBottom: '16px' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0, marginTop: '1px' }}><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span>Configurez l'email de l'entreprise (onglet <strong>Entreprise</strong>) pour activer la 2FA par email.</span>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px' }}>
+            {/* Carte email */}
+            <div style={{ border: '1.5px solid #e9edf5', borderRadius: '14px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                </div>
+                <div>
+                  <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>Par email</p>
+                  <p style={{ margin: 0, fontSize: '11px', color: '#94a3b8' }}>Code à usage unique</p>
+                </div>
+              </div>
+              <p style={{ margin: 0, fontSize: '12px', color: '#64748b', lineHeight: 1.5 }}>
+                Un code est envoyé à <strong>{companyEmail ?? 'l\'email de l\'entreprise'}</strong> à chaque connexion.
+              </p>
+              <button onClick={() => { setSuccess(''); setError(''); sendEmailMutation.mutate() }}
+                disabled={busy || !companyEmail}
+                style={{ ...btnPrimary, fontSize: '12px', padding: '8px 16px', opacity: (busy || !companyEmail) ? 0.5 : 1 }}>
+                {busy && sendEmailMutation.isPending ? 'Envoi…' : 'Activer'}
+              </button>
+            </div>
+
+            {/* Carte TOTP */}
+            <div style={{ border: '1.5px solid #e9edf5', borderRadius: '14px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="1.8"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                </div>
+                <div>
+                  <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>Google Authenticator</p>
+                  <p style={{ margin: 0, fontSize: '11px', color: '#94a3b8' }}>Code TOTP (30 secondes)</p>
+                </div>
+              </div>
+              <p style={{ margin: 0, fontSize: '12px', color: '#64748b', lineHeight: 1.5 }}>
+                Scannez un QR code avec Google Authenticator, Authy ou toute application TOTP.
+              </p>
+              <button onClick={() => { setSuccess(''); setError(''); setupTotpMutation.mutate() }}
+                disabled={busy}
+                style={{ ...btnPrimary, fontSize: '12px', padding: '8px 16px', opacity: busy ? 0.5 : 1 }}>
+                {busy && setupTotpMutation.isPending ? 'Génération…' : 'Configurer'}
+              </button>
+            </div>
+          </div>
+          {error && <p style={{ margin: '12px 0 0', fontSize: '12px', color: '#dc2626' }}>{error}</p>}
+        </>
+      )}
+
+      {/* Phase : code OTP email pour activation */}
+      {phase === 'email-code' && (
+        <CodeInput
+          label={`Un code a été envoyé à ${companyEmail}. Saisissez-le pour activer la 2FA par email.`}
+          resend={() => { setCode(''); sendEmailMutation.mutate() }}
+        />
+      )}
+
+      {/* Phase : QR code TOTP */}
+      {phase === 'totp-qr' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
+            Scannez ce QR code avec <strong>Google Authenticator</strong>, <strong>Authy</strong> ou toute application TOTP, puis entrez le code affiché.
+          </p>
+          {qrCode && (
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <img src={qrCode} alt="QR Code 2FA" style={{ width: '180px', height: '180px', border: '8px solid #fff', borderRadius: '12px', boxShadow: '0 2px 12px rgba(0,0,0,.1)' }} />
+            </div>
+          )}
+          <CodeInput label="Entrez le code à 6 chiffres affiché dans votre application." />
         </div>
-        <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#64748b' }}>
-          Renforcez la sécurité en exigeant un code envoyé par email à chaque connexion.
-        </p>
+      )}
 
-        {!hasEmail && (
-          <div style={{ padding: '12px 14px', borderRadius: '10px', background: '#fef9c3', border: '1px solid #fde047', fontSize: '12px', color: '#854d0e', marginBottom: '14px' }}>
-            <strong>Email manquant.</strong> Ajoutez votre adresse email ci-dessus avant d'activer la 2FA.
-          </div>
-        )}
-        {success && <p style={{ fontSize: '12px', color: '#15803d', fontWeight: 600, marginBottom: '12px' }}>{success}</p>}
-
-        {step === 'idle' ? (
-          <div style={{ display: 'flex', gap: '10px' }}>
-            {!is2faEnabled ? (
-              <button onClick={() => handleStart('enable')} disabled={busy || !hasEmail}
-                style={{ ...btnPrimary, opacity: (busy || !hasEmail) ? 0.6 : 1 }}>
-                {busy ? 'Envoi du code…' : 'Activer la 2FA'}
-              </button>
-            ) : (
-              <button onClick={() => handleStart('disable')} disabled={busy}
-                style={{ ...btnOutline, border: '1px solid #fca5a5', color: '#dc2626', opacity: busy ? 0.6 : 1 }}>
-                {busy ? 'Envoi du code…' : 'Désactiver la 2FA'}
-              </button>
-            )}
-          </div>
-        ) : (
-          <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #e9edf5', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
-              Un code a été envoyé à votre email. Saisissez-le pour {action === 'enable' ? 'activer' : 'désactiver'} la 2FA.
-            </p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <input className="st-input" type="text" inputMode="numeric" maxLength={8} value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456"
-                style={{ ...inputCls, width: '120px', textAlign: 'center', letterSpacing: '0.2em', fontFamily: 'monospace', fontSize: '16px' }} />
-              <button onClick={handleVerify} disabled={busy || !code.trim()}
-                style={{ ...btnPrimary, opacity: (busy || !code.trim()) ? 0.6 : 1 }}>
-                {busy ? 'Vérification…' : 'Confirmer'}
-              </button>
-              <button onClick={handleCancel} style={{ fontSize: '12px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}>Annuler</button>
+      {/* État : 2FA activée */}
+      {is2faEnabled && phase === 'idle' && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '12px', background: '#f0fdf4', border: '1px solid #bbf7d0', marginBottom: '16px' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <div>
+              <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#15803d' }}>
+                {method === 'totp' ? 'Google Authenticator actif' : `Vérification par email active`}
+              </p>
+              {method === 'email' && companyEmail && (
+                <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#15803d', opacity: 0.8 }}>{companyEmail}</p>
+              )}
             </div>
-            <button onClick={() => sendCodeMutation.mutate()} disabled={sendCodeMutation.isPending}
-              style={{ fontSize: '12px', color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontWeight: 600, width: 'fit-content' }}>
-              Renvoyer un code
-            </button>
-            {error && <p style={{ margin: 0, fontSize: '12px', color: '#dc2626' }}>{error}</p>}
           </div>
-        )}
-      </div>
+          <button
+            onClick={() => {
+              setSuccess(''); setError('')
+              if (method === 'email') sendDisableEmailMutation.mutate()
+              else setPhase('disable-totp-code')
+            }}
+            disabled={busy}
+            style={{ ...btnOutline, border: '1px solid #fca5a5', color: '#dc2626', fontSize: '12px', opacity: busy ? 0.6 : 1 }}>
+            {busy ? 'Envoi…' : 'Désactiver la 2FA'}
+          </button>
+          {error && <p style={{ margin: '12px 0 0', fontSize: '12px', color: '#dc2626' }}>{error}</p>}
+        </>
+      )}
+
+      {/* Phase : code OTP email pour désactivation */}
+      {phase === 'disable-email-code' && (
+        <CodeInput
+          label={`Un code a été envoyé à ${companyEmail}. Saisissez-le pour désactiver la 2FA.`}
+          resend={() => { setCode(''); sendDisableEmailMutation.mutate() }}
+        />
+      )}
+
+      {/* Phase : code TOTP pour désactivation */}
+      {phase === 'disable-totp-code' && (
+        <CodeInput label="Entrez le code affiché dans votre application Authenticator pour désactiver la 2FA." />
+      )}
     </div>
   )
 }
 
 // ── SubscriptionTab ───────────────────────────────────────────────────────────
-function SubscriptionTab() {
+function SubscriptionTab({ company }: { company: Company | undefined }) {
   const { isAdmin } = usePermissions()
-  const company = useAuthStore((s) => s.company)
   const sub  = (company as any)?.subscription
   const plan = sub?.plan
 
@@ -734,13 +999,18 @@ function SubscriptionTab() {
     onSuccess: () => setCancelConfirm(false),
   })
 
-  const currentCode: PlanCode = (plan?.code as PlanCode) ?? 'essentiel'
+  const currentCode: PlanCode = (plan?.code as PlanCode | undefined) ?? 'essentiel'
   const currentIdx = PLAN_ORDER.indexOf(currentCode)
   const canPay = isAdmin && sub && ['essai', 'expire', 'suspendu'].includes(sub.statut)
   const isActive = sub?.statut === 'actif'
+  const isEssai  = sub?.statut === 'essai'
   const statusMeta = STATUS_BADGE[sub?.statut] ?? STATUS_BADGE.annule
 
-  if (!plan) {
+  const daysLeft = isEssai && sub.dateFinEssai
+    ? Math.max(0, Math.ceil((new Date(sub.dateFinEssai).getTime() - Date.now()) / 86_400_000))
+    : null
+
+  if (!sub) {
     return <div style={{ ...cardCls, textAlign: 'center', padding: '48px' }}>
       <p style={{ margin: 0, fontSize: '14px', color: '#94a3b8' }}>Aucune information d'abonnement disponible.</p>
     </div>
@@ -748,22 +1018,50 @@ function SubscriptionTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+      {/* Bannière essai restant */}
+      {isEssai && daysLeft !== null && (
+        <div style={{ padding: '16px 20px', borderRadius: '14px', background: daysLeft <= 3 ? '#fff5f5' : '#fefce8', border: `1px solid ${daysLeft <= 3 ? '#fca5a5' : '#fde047'}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: daysLeft <= 3 ? '#fee2e2' : '#fef9c3', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <span style={{ fontSize: '22px', fontWeight: 900, color: daysLeft <= 3 ? '#dc2626' : '#b45309', fontFamily: 'monospace', lineHeight: 1 }}>{daysLeft}</span>
+            </div>
+            <div>
+              <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: daysLeft <= 3 ? '#dc2626' : '#92400e' }}>
+                {daysLeft === 0 ? "Essai expiré aujourd'hui" : `${daysLeft} jour${daysLeft > 1 ? 's' : ''} d'essai restant${daysLeft > 1 ? 's' : ''}`}
+              </p>
+              <p style={{ margin: '2px 0 0', fontSize: '12px', color: daysLeft <= 3 ? '#dc2626' : '#b45309', opacity: 0.8 }}>
+                Fin d'essai : {fmtDate(sub.dateFinEssai)}
+              </p>
+            </div>
+          </div>
+          {canPay && isAdmin && (
+            <button onClick={() => subscribeMutation.mutate()} disabled={subscribeMutation.isPending}
+              style={{ padding: '9px 20px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}>
+              {subscribeMutation.isPending ? 'Ouverture…' : 'Activer maintenant'}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Abonnement actuel */}
       <div style={cardCls}>
         <p style={sectionLabel}>Abonnement actuel</p>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-          <span style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-primary)' }}>{plan.nom ?? plan.code}</span>
+          <span style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-primary)' }}>{plan?.nom ?? plan?.code ?? (isEssai ? "Essai gratuit" : "—")}</span>
           <span style={{ padding: '3px 12px', borderRadius: '100px', fontSize: '11px', fontWeight: 700, background: statusMeta.bg, color: statusMeta.color }}>
             {statusMeta.label}
           </span>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '16px', marginBottom: canPay || isActive ? '20px' : '0' }}>
+          {plan && (
           <div>
             <p style={{ margin: '0 0 3px', fontSize: '11px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Prix mensuel</p>
             <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>{plan.prixMensuel > 0 ? fmtFCFA(plan.prixMensuel) + ' / mois' : 'Gratuit'}</p>
           </div>
+          )}
           <div>
             <p style={{ margin: '0 0 3px', fontSize: '11px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Cycle actuel</p>
             <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#1e293b', textTransform: 'capitalize' }}>{sub.cycle ?? '—'}</p>
@@ -785,7 +1083,7 @@ function SubscriptionTab() {
         {/* Paiement Dexpay */}
         {canPay && isAdmin && (
           <div style={{ padding: '16px', borderRadius: '12px', background: 'color-mix(in srgb, var(--color-primary) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--color-primary) 20%, transparent)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: 'var(--color-primary)' }}>Activer votre abonnement {plan.nom}</p>
+            <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: 'var(--color-primary)' }}>Activer votre abonnement {plan?.nom ?? 'Essentiel'}</p>
 
             {checkoutDone ? (
               <div>
@@ -811,7 +1109,7 @@ function SubscriptionTab() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
                   <div>
                     <span style={{ fontSize: '28px', fontWeight: 800, color: '#1e293b' }}>
-                      {fmtFCFA(cycle === 'annuel' ? plan.prixAnnuel : plan.prixMensuel)}
+                      {plan ? fmtFCFA(cycle === 'annuel' ? plan.prixAnnuel : plan.prixMensuel) : '—'}
                     </span>
                     <span style={{ fontSize: '12px', color: '#94a3b8', marginLeft: '4px' }}>/ {cycle === 'annuel' ? 'an' : 'mois'}</span>
                   </div>
@@ -833,26 +1131,32 @@ function SubscriptionTab() {
           </div>
         )}
 
-        {/* Annulation */}
-        {isActive && isAdmin && sub.dexpaySubscriptionId && (
-          <div style={{ marginTop: '12px' }}>
+        {/* Résiliation */}
+        {isActive && isAdmin && (
+          <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
             {cancelConfirm ? (
-              <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #fca5a5', background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#dc2626' }}>Confirmer l'annulation de l'abonnement ?</p>
-                <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>L'abonnement restera actif jusqu'à la fin de la période en cours.</p>
-                <div style={{ display: 'flex', gap: '10px' }}>
+              <div style={{ padding: '16px', borderRadius: '12px', border: '1px solid #fca5a5', background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#dc2626' }}>Confirmer la résiliation ?</p>
+                <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>L'abonnement restera actif jusqu'à la fin de la période en cours ({fmtDate(sub.dateFinPeriode)}). Aucun remboursement ne sera effectué.</p>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                   <button onClick={() => cancelMutation.mutate()} disabled={cancelMutation.isPending}
-                    style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#dc2626', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer', opacity: cancelMutation.isPending ? 0.6 : 1 }}>
-                    {cancelMutation.isPending ? '…' : 'Oui, annuler'}
+                    style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: '#dc2626', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer', opacity: cancelMutation.isPending ? 0.6 : 1 }}>
+                    {cancelMutation.isPending ? 'Résiliation…' : 'Oui, résilier'}
                   </button>
-                  <button onClick={() => setCancelConfirm(false)} style={btnOutline}>Non, garder</button>
+                  <button onClick={() => setCancelConfirm(false)} style={btnOutline}>Non, garder l'abonnement</button>
                 </div>
               </div>
             ) : (
               <button onClick={() => setCancelConfirm(true)}
-                style={{ fontSize: '12px', color: '#dc2626', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>
-                Annuler mon abonnement
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '9px', border: '1px solid #fca5a5', background: '#fff5f5', color: '#dc2626', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                <Trash size={13} weight="bold" />
+                Résilier mon abonnement
               </button>
+            )}
+            {cancelMutation.isError && (
+              <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#dc2626' }}>
+                {(cancelMutation.error as any)?.response?.data?.error ?? 'Erreur lors de la résiliation. Contactez le support.'}
+              </p>
             )}
           </div>
         )}

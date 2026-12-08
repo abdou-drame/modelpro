@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, FloppyDisk, ChartBar, CheckCircle, Warning, XCircle } from '@phosphor-icons/react'
 import { profitabilityApi } from '@/lib/api'
 
 const formatFCFA = (n: number) => {
@@ -17,16 +18,54 @@ const COSTS_DEF = [
 ]
 
 function findCostId(rawCosts: any[], def: typeof COSTS_DEF[0]): number | null {
-  const found = rawCosts.find(
-    (c: any) => c.categorie === def.categorie || c.libelle === def.libelle,
-  )
+  const found = rawCosts.find((c: any) => c.categorie === def.categorie || c.libelle === def.libelle)
   return found?.id ?? null
 }
 function findCostAmount(rawCosts: any[], def: typeof COSTS_DEF[0]): number {
-  const found = rawCosts.find(
-    (c: any) => c.categorie === def.categorie || c.libelle === def.libelle,
-  )
+  const found = rawCosts.find((c: any) => c.categorie === def.categorie || c.libelle === def.libelle)
   return found?.montant ?? 0
+}
+
+const C = {
+  bg: '#f8fafc',
+  surface: '#ffffff',
+  border: '#e2e8f0',
+  borderFocus: '#0d9488',
+  primary: '#0d9488',
+  primaryLight: 'rgba(13,148,136,0.1)',
+  text: '#0f172a',
+  muted: '#64748b',
+  success: '#15803d',
+  successBg: 'rgba(21,128,61,0.08)',
+  warning: '#b45309',
+  warningBg: 'rgba(180,83,9,0.08)',
+  danger: '#dc2626',
+  dangerBg: 'rgba(220,38,38,0.08)',
+  radius: '12px',
+  radiusSm: '8px',
+}
+
+function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <span style={{ fontSize: '12px', fontWeight: 500, color: C.muted }}>{label}</span>
+      <input
+        type="number"
+        min={0}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{
+          width: '100%', padding: '10px 12px', borderRadius: C.radiusSm,
+          border: `1.5px solid ${C.border}`, background: C.bg,
+          fontSize: '14px', fontVariantNumeric: 'tabular-nums', textAlign: 'right',
+          outline: 'none', transition: 'border-color 0.15s', color: C.text,
+          boxSizing: 'border-box',
+        }}
+        onFocus={(e) => { e.currentTarget.style.borderColor = C.borderFocus }}
+        onBlur={(e) => { e.currentTarget.style.borderColor = C.border }}
+      />
+    </label>
+  )
 }
 
 export default function SimulationFormPage() {
@@ -83,14 +122,11 @@ export default function SimulationFormPage() {
     const unitContribution = prixVente - variableUnit
     const breakEvenUnits = unitContribution > 0 ? Math.ceil(totalFixed / unitContribution) : null
     const breakEvenRevenue = breakEvenUnits !== null ? breakEvenUnits * prixVente : null
-
-    const status =
-      unitProfit <= 0
-        ? { label: 'Déficitaire', badgeCls: 'bg-danger-container text-on-danger-container', profitCls: 'text-danger-text', cardBg: 'bg-danger-container' }
-        : netMarginPct < 15
-        ? { label: 'Marge faible', badgeCls: 'bg-warning-container text-on-warning-container', profitCls: 'text-warning-text', cardBg: 'bg-warning-container' }
-        : { label: 'Rentable', badgeCls: 'bg-success-container text-on-success-container', profitCls: 'text-success-text', cardBg: 'bg-success-container' }
-
+    const status = unitProfit <= 0
+      ? { label: 'Déficitaire', color: C.danger, bg: C.dangerBg, Icon: XCircle }
+      : netMarginPct < 15
+      ? { label: 'Marge faible', color: C.warning, bg: C.warningBg, Icon: Warning }
+      : { label: 'Rentable', color: C.success, bg: C.successBg, Icon: CheckCircle }
     return { fullUnitCost, unitProfit, netMarginPct, roiPct,
       floorPrice: fullUnitCost, recommendedPrice: fullUnitCost / 0.8, premiumPrice: fullUnitCost / 0.7,
       breakEvenUnits, breakEvenRevenue, status }
@@ -112,9 +148,7 @@ export default function SimulationFormPage() {
         COSTS_DEF.map((def) => {
           const montant = costAmounts[def.key]
           const existingId = costIds[def.key]
-          if (existingId) {
-            return profitabilityApi.updateCost(simId!, existingId, { montant })
-          }
+          if (existingId) return profitabilityApi.updateCost(simId!, existingId, { montant })
           return profitabilityApi.addCost(simId!, { libelle: def.libelle, categorie: def.categorie, type: def.type, montant })
         }),
       )
@@ -125,156 +159,199 @@ export default function SimulationFormPage() {
     }
   }
 
-  const Field = ({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) => (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-on-surface-variant">{label}</span>
-      <input
-        type="number"
-        min={0}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm tabular-nums focus:outline-none focus:border-primary text-right"
-      />
-    </label>
+  const card: React.CSSProperties = {
+    background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.radius,
+    padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px',
+  }
+
+  const sectionTitle: React.CSSProperties = {
+    fontSize: '13px', fontWeight: 600, color: C.text,
+    paddingBottom: '12px', borderBottom: `1px solid ${C.border}`, margin: 0,
+  }
+
+  const kpiBox = (label: string, value: string, color?: string): React.JSX.Element => (
+    <div style={{ padding: '12px 14px', borderRadius: C.radiusSm, background: C.bg, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <span style={{ fontSize: '11px', fontWeight: 500, color: C.muted }}>{label}</span>
+      <span style={{ fontSize: '14px', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: color ?? C.text }}>{value}</span>
+    </div>
   )
 
   return (
-    <div className="flex-1 flex flex-col min-w-0">
-      <header className="sticky top-0 z-20 bg-surface-container-lowest border-b border-outline-variant px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, background: C.bg }}>
+      {/* Header */}
+      <header style={{
+        position: 'sticky', top: 0, zIndex: 20, background: C.surface,
+        borderBottom: `1px solid ${C.border}`, padding: '12px 24px',
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
           <button
             onClick={() => navigate('/profitability/simulations')}
-            className="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
+            style={{
+              width: '36px', height: '36px', borderRadius: '50%', border: `1px solid ${C.border}`,
+              background: C.bg, cursor: 'pointer', display: 'flex', alignItems: 'center',
+              justifyContent: 'center', color: C.muted, flexShrink: 0,
+            }}
           >
-            <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-              <path fillRule="evenodd" d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z" clipRule="evenodd" />
-            </svg>
+            <ArrowLeft size={16} weight="bold" />
           </button>
-          <div className="min-w-0">
-            <h1 className="text-lg font-semibold truncate">Simulation : {nom || 'Sans titre'}</h1>
-            <p className="text-xs text-on-surface-variant">Calcul automatique — coûts, prix conseillés, point mort</p>
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {nom || 'Sans titre'}
+            </h1>
+            <p style={{ margin: 0, fontSize: '12px', color: C.muted }}>Calcul automatique — coûts, prix conseillés, point mort</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
           {isEdit && (
             <button
               onClick={() => navigate(`/profitability/simulations/${id}/analysis`)}
-              className="px-3 py-2 rounded border border-outline-variant bg-surface-container-lowest text-xs font-medium text-on-surface hover:bg-surface-container-low"
+              style={{
+                display: 'flex', alignItems: 'center', gap: '6px',
+                padding: '8px 14px', borderRadius: C.radiusSm, border: `1px solid ${C.border}`,
+                background: C.bg, fontSize: '13px', fontWeight: 500, color: C.text, cursor: 'pointer',
+              }}
             >
+              <ChartBar size={15} weight="bold" />
               Analyse avancée
             </button>
           )}
           <button
             onClick={handleSave}
             disabled={saving || !nom.trim()}
-            className="px-4 py-2 rounded bg-primary text-on-primary text-xs font-semibold disabled:opacity-60"
+            style={{
+              display: 'flex', alignItems: 'center', gap: '6px',
+              padding: '8px 16px', borderRadius: C.radiusSm, border: 'none',
+              background: saving || !nom.trim() ? '#94a3b8' : C.primary,
+              color: '#ffffff', fontSize: '13px', fontWeight: 600,
+              cursor: saving || !nom.trim() ? 'not-allowed' : 'pointer',
+              transition: 'background 0.15s',
+            }}
           >
+            <FloppyDisk size={15} weight="bold" />
             {saving ? 'Enregistrement…' : 'Enregistrer'}
           </button>
         </div>
       </header>
 
-      <main className="flex-1 p-4 lg:p-6 max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <main style={{
+        flex: 1, padding: '24px', maxWidth: '1200px', width: '100%', margin: '0 auto',
+        display: 'grid', gridTemplateColumns: '1fr', gap: '20px', alignItems: 'start',
+        boxSizing: 'border-box',
+      }}
+        className="sf-main"
+      >
+        <style>{`
+          @media(min-width:1024px){.sf-main{grid-template-columns:7fr 5fr!important;}}
+          .sf-numfield:focus{border-color:${C.primary}!important;}
+        `}</style>
+
         {/* Gauche — Saisie */}
-        <div className="lg:col-span-7 flex flex-col gap-4">
-          {/* Section 1 */}
-          <section className="card p-5 flex flex-col gap-4">
-            <h2 className="text-sm font-semibold">1. Hypothèses commerciales</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-xs font-medium text-on-surface-variant">Nom de la simulation *</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+          {/* Section 1 — Hypothèses */}
+          <div style={card}>
+            <p style={sectionTitle}>1. Hypothèses commerciales</p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '14px' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 500, color: C.muted }}>Nom de la simulation *</span>
                 <input
                   type="text"
                   value={nom}
                   onChange={(e) => setNom(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm focus:outline-none focus:border-primary"
+                  style={{
+                    padding: '10px 12px', borderRadius: C.radiusSm, border: `1.5px solid ${C.border}`,
+                    background: C.bg, fontSize: '14px', outline: 'none', color: C.text,
+                    transition: 'border-color 0.15s', boxSizing: 'border-box', width: '100%',
+                  }}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = C.borderFocus }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = C.border }}
                 />
               </label>
-              <Field label="Prix de vente unitaire (FCFA)" value={prixVente} onChange={setPrixVente} />
-              <Field label="Volume mensuel estimé (unités)" value={quantite} onChange={setQuantite} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                <NumberField label="Prix de vente unitaire (FCFA)" value={prixVente} onChange={setPrixVente} />
+                <NumberField label="Volume mensuel estimé (unités)" value={quantite} onChange={setQuantite} />
+              </div>
             </div>
-          </section>
+          </div>
 
-          {/* Section 2 */}
-          <section className="card p-5 flex flex-col gap-4">
-            <h2 className="text-sm font-semibold">2. Coûts variables (par unité)</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Prix d'achat fournisseur (FCFA)" value={achat} onChange={setAchat} />
-              <Field label="Transport & manutention (FCFA)" value={transport} onChange={setTransport} />
+          {/* Section 2 — Coûts variables */}
+          <div style={card}>
+            <p style={sectionTitle}>2. Coûts variables (par unité)</p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+              <NumberField label="Prix d'achat fournisseur (FCFA)" value={achat} onChange={setAchat} />
+              <NumberField label="Transport & manutention (FCFA)" value={transport} onChange={setTransport} />
             </div>
-          </section>
+          </div>
 
-          {/* Section 3 */}
-          <section className="card p-5 flex flex-col gap-4">
-            <h2 className="text-sm font-semibold">3. Coûts fixes mensuels</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Loyer & entrepôt (FCFA)" value={loyer} onChange={setLoyer} />
-              <Field label="Salaires & charges (FCFA)" value={salaires} onChange={setSalaires} />
+          {/* Section 3 — Coûts fixes */}
+          <div style={card}>
+            <p style={sectionTitle}>3. Coûts fixes mensuels</p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+              <NumberField label="Loyer & entrepôt (FCFA)" value={loyer} onChange={setLoyer} />
+              <NumberField label="Salaires & charges (FCFA)" value={salaires} onChange={setSalaires} />
             </div>
-          </section>
+          </div>
         </div>
 
         {/* Droite — Résultats */}
-        <aside className="lg:col-span-5 flex flex-col gap-4 lg:sticky lg:top-20">
-          <section className="card p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-sm font-semibold">Résultats calculés</h2>
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${results.status.badgeCls}`}>
+        <aside style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={card}>
+            {/* Badge statut */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <p style={{ ...sectionTitle, borderBottom: 'none', paddingBottom: 0, margin: 0 }}>Résultats calculés</p>
+              <span style={{
+                display: 'inline-flex', alignItems: 'center', gap: '5px',
+                padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 600,
+                background: results.status.bg, color: results.status.color,
+              }}>
+                <results.status.Icon size={13} weight="fill" />
                 {results.status.label}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
-                <span className="text-[11px] font-medium text-on-surface-variant">Coût unitaire complet</span>
-                <p className="text-sm font-bold tabular-nums mt-0.5">{formatFCFA(results.fullUnitCost)}</p>
+            {/* KPIs grille 2×2 */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              {kpiBox('Coût unitaire complet', formatFCFA(results.fullUnitCost))}
+              {kpiBox('Bénéfice unitaire', formatFCFA(results.unitProfit), results.status.color)}
+              {kpiBox('Marge nette', `${results.netMarginPct.toFixed(1)} %`)}
+              {kpiBox('ROI mensuel', `${results.roiPct.toFixed(1)} %`, C.primary)}
+            </div>
+
+            {/* Prix conseillés */}
+            <div style={{ paddingTop: '16px', borderTop: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: C.muted }}>Prix conseillés</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', color: C.muted }}>Plancher (marge 0 %)</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: C.text }}>{formatFCFA(results.floorPrice)}</span>
               </div>
-              <div className={`p-3 rounded-lg flex flex-col gap-0.5 ${results.status.cardBg}`}>
-                <span className="text-[11px] font-medium text-on-surface-variant">Bénéfice unitaire</span>
-                <p className={`text-sm font-bold tabular-nums mt-0.5 ${results.status.profitCls}`}>{formatFCFA(results.unitProfit)}</p>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: C.radiusSm, background: C.primaryLight }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: C.primary }}>Recommandé (marge 20 %)</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: C.primary }}>{formatFCFA(results.recommendedPrice)}</span>
               </div>
-              <div className="p-3 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
-                <span className="text-[11px] font-medium text-on-surface-variant">Marge nette</span>
-                <p className="text-sm font-bold tabular-nums mt-0.5">{results.netMarginPct.toFixed(1)} %</p>
-              </div>
-              <div className="p-3 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
-                <span className="text-[11px] font-medium text-on-surface-variant">ROI mensuel</span>
-                <p className="text-sm font-bold text-primary tabular-nums mt-0.5">{results.roiPct.toFixed(1)} %</p>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', color: C.muted }}>Premium (marge 30 %)</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: C.text }}>{formatFCFA(results.premiumPrice)}</span>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-outline-variant flex flex-col gap-2">
-              <h3 className="text-xs font-medium text-on-surface-variant">Prix conseillés</h3>
-              <div className="flex justify-between text-xs">
-                <span className="text-on-surface-variant">Plancher (marge 0 %)</span>
-                <span className="font-semibold tabular-nums">{formatFCFA(results.floorPrice)}</span>
-              </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-primary font-medium">Recommandé (marge 20 %)</span>
-                <span className="font-semibold text-primary tabular-nums">{formatFCFA(results.recommendedPrice)}</span>
-              </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-on-surface-variant">Premium (marge 30 %)</span>
-                <span className="font-semibold tabular-nums">{formatFCFA(results.premiumPrice)}</span>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-outline-variant flex flex-col gap-2">
-              <h3 className="text-xs font-medium text-on-surface-variant">Point mort (seuil de rentabilité)</h3>
-              <div className="flex justify-between items-baseline">
-                <span className="text-xs text-on-surface-variant">Volume minimum</span>
-                <span className="text-lg font-black text-primary tabular-nums">
+            {/* Point mort */}
+            <div style={{ paddingTop: '16px', borderTop: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: C.muted }}>Point mort (seuil de rentabilité)</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontSize: '12px', color: C.muted }}>Volume minimum</span>
+                <span style={{ fontSize: '20px', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: C.primary }}>
                   {results.breakEvenUnits !== null ? `${results.breakEvenUnits} u./mois` : 'Non atteint'}
                 </span>
               </div>
-              <div className="flex justify-between items-baseline">
-                <span className="text-xs text-on-surface-variant">CA minimum</span>
-                <span className="text-sm font-semibold tabular-nums">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontSize: '12px', color: C.muted }}>CA minimum</span>
+                <span style={{ fontSize: '14px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: C.text }}>
                   {results.breakEvenRevenue !== null ? formatFCFA(results.breakEvenRevenue) : '—'}
                 </span>
               </div>
             </div>
-          </section>
+          </div>
         </aside>
       </main>
     </div>

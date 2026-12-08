@@ -12,7 +12,7 @@ const PAGE_WIDTH = 595.28; // A4 portrait, points
 
 const formatMontant = (n: number | null | undefined, devise = 'FCFA'): string => {
   const value = Math.round(n || 0);
-  return `${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '/')} ${devise}`;
+  return `${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${devise}`;
 };
 
 const formatDate = (d: Date | string | null | undefined): string => {

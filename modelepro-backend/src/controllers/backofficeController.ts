@@ -117,13 +117,18 @@ export const listCompanies = async (req: AuthenticatedRequest, res: Response): P
     const subscriptionInclude: any = { model: CompanySubscription, as: 'subscription', required: false, include: [{ model: SubscriptionPlan, as: 'plan' }] };
     if (statutAbonnement) { subscriptionInclude.where = { statut: String(statutAbonnement) }; subscriptionInclude.required = true; }
 
+    const membresInclude: any = { model: User, as: 'membres', attributes: [], required: false };
+
     const offset = (Number(page) - 1) * Number(limit);
     const { count, rows } = await Company.findAndCountAll({
-      where, include: [subscriptionInclude], limit: Number(limit), offset, order: [['createdAt', 'DESC']], distinct: true,
+      where,
+      include: [subscriptionInclude, membresInclude],
+      limit: Number(limit), offset, order: [['createdAt', 'DESC']], distinct: true,
     });
 
     const data = rows.map((c) => ({
       id: c.id, nom: c.nom, email: c.email, telephone: c.telephone, statut: c.statut, createdAt: c.createdAt,
+      membresCount: (c.get('membres') as User[])?.length ?? 0,
       abonnement: subscriptionView(c.get('subscription') as CompanySubscription | null),
     }));
     res.status(200).json({ data, total: count, page: Number(page), totalPages: Math.ceil(count / Number(limit)) });
@@ -258,7 +263,7 @@ export const suspendCompany = async (req: AuthenticatedRequest, res: Response): 
     const sub = await loadSubscription(company.id, res);
     if (!sub) return;
 
-    const motif = req.body.motif ? String(req.body.motif) : null;
+    const motif = req.body?.motif ? String(req.body.motif) : null;
     await sequelize.transaction(async (t) => {
       sub.statut = 'suspendu';
       sub.motifSuspension = motif;
@@ -407,11 +412,15 @@ export const getPlatformStats = async (_req: AuthenticatedRequest, res: Response
       if (eff === 'actif' && plan) mrr += sub.cycle === 'annuel' ? plan.prixAnnuel / 12 : plan.prixMensuel;
     }
 
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
+
     res.status(200).json({
       entreprises: await Company.count(),
       utilisateursEntreprises: await User.count({ where: { role: 'entreprise' } }),
       abonnementsParStatut: parStatut,
       revenuMensuelRecurrent: Math.round(mrr),
+      nouveauCeMois: await Company.count({ where: { createdAt: { [Op.gte]: startOfMonth } } }),
     });
   } catch (error) {
     console.error('Erreur getPlatformStats :', error);

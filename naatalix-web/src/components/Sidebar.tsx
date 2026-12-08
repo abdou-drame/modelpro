@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import {
   SquaresFour, Users, Kanban, CheckSquare, FileText, Package,
   Invoice, Storefront, Truck, ShoppingCart, ChartLine, Gauge,
-  CaretLeft, CaretRight, ChartBar, Cube, X,
+  CaretLeft, CaretRight, ChartBar, Cube, X, Wallet, Scales,
 } from '@phosphor-icons/react'
 import { useAuthStore } from '@/store/authStore'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -52,8 +52,10 @@ const NAV: { section: string | null; items: NavItem[] }[] = [
     section: 'Finances',
     items: [
       { href: '/profitability',             label: 'Santé financière', icon: <Gauge size={18} weight="duotone" />,     plan: 'pro' },
+      { href: '/profitability/tresorerie',  label: 'Trésorerie',       icon: <Wallet size={18} weight="duotone" />,    plan: 'pro' },
       { href: '/profitability/simulations', label: 'Simulations',      icon: <ChartLine size={18} weight="duotone" />, plan: 'pro' },
-      { href: '/profitability/advanced',    label: 'Analyse avancée',  icon: <ChartBar size={18} weight="duotone" />,  plan: 'pro' },
+      { href: '/profitability/advanced',            label: 'Analyse avancée',      icon: <ChartBar size={18} weight="duotone" />,  plan: 'pro' },
+      { href: '/profitability/supplier-comparison', label: 'Comparatif fournisseurs', icon: <Scales size={18} weight="duotone" />,   plan: 'pro' },
     ],
   },
 ]
@@ -62,10 +64,11 @@ function NavItems({ collapsed, onItemClick }: { collapsed: boolean; onItemClick?
   const location = useLocation()
   const { isPro } = usePermissions()
 
-  const isActive = (href: string) =>
-    href === '/dashboard'
-      ? location.pathname === '/dashboard' || location.pathname === '/'
-      : location.pathname.startsWith(href)
+  const isActive = (href: string) => {
+    if (href === '/dashboard') return location.pathname === '/dashboard' || location.pathname === '/'
+    if (href === '/profitability') return location.pathname === '/profitability'
+    return location.pathname.startsWith(href)
+  }
 
   return (
     <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 0', display: 'flex', flexDirection: 'column', gap: '0' }}>
@@ -123,24 +126,14 @@ function NavItems({ collapsed, onItemClick }: { collapsed: boolean; onItemClick?
   )
 }
 
-export default function Sidebar() {
+function SidebarContent({ mobile }: { mobile?: boolean }) {
   const company = useAuthStore((s) => s.company)
-  const { sidebarCollapsed, toggleSidebar, mobileSidebarOpen, setMobileSidebarOpen } = useThemeStore()
+  const { sidebarCollapsed, toggleSidebar, setMobileSidebarOpen } = useThemeStore()
 
   const companyName = company?.nom ?? 'Mon entreprise'
   const planCode    = (company as any)?.subscription?.plan?.code ?? 'essentiel'
 
-  // Close mobile sidebar on route change
-  const location = useLocation()
-  useEffect(() => { setMobileSidebarOpen(false) }, [location.pathname, setMobileSidebarOpen])
-
-  // Lock body scroll when mobile sidebar is open
-  useEffect(() => {
-    document.body.style.overflow = mobileSidebarOpen ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
-  }, [mobileSidebarOpen])
-
-  const SidebarContent = ({ mobile }: { mobile?: boolean }) => (
+  return (
     <div style={{
       width: mobile ? '260px' : (sidebarCollapsed ? 'var(--sidebar-width-collapsed)' : 'var(--sidebar-width)'),
       height: '100%', display: 'flex', flexDirection: 'column',
@@ -153,23 +146,11 @@ export default function Sidebar() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', borderBottom: '1px solid var(--color-sidebar-border)', flexShrink: 0 }}>
         {(!sidebarCollapsed || mobile) ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg width="16" height="16" viewBox="0 0 32 32" fill="none">
-                <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="16" cy="23" r="2.5" fill="white" opacity="0.7" />
-              </svg>
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: '#fff', lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Naatalix</span>
-              <span style={{ display: 'block', fontSize: '10px', marginTop: '2px', color: 'var(--color-sidebar-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{companyName}</span>
-            </div>
+            <img src="/logo.png" alt="Naatalix" style={{ height: '32px', width: 'auto', flexShrink: 0 }} />
+            <span style={{ display: 'block', fontSize: '10px', marginTop: '2px', color: 'var(--color-sidebar-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{companyName}</span>
           </div>
         ) : (
-          <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
-            <svg width="16" height="16" viewBox="0 0 32 32" fill="none">
-              <path d="M7 24V8L16 17L25 8V24" stroke="white" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
+          <img src="/logo.png" alt="Naatalix" style={{ height: '32px', width: 'auto', margin: '0 auto' }} />
         )}
         {mobile ? (
           <button onClick={() => setMobileSidebarOpen(false)}
@@ -178,8 +159,10 @@ export default function Sidebar() {
           </button>
         ) : (
           <button onClick={toggleSidebar} title={sidebarCollapsed ? 'Agrandir' : 'Réduire'}
-            style={{ width: '24px', height: '24px', borderRadius: '6px', background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-sidebar-text)', flexShrink: 0 }}>
-            {sidebarCollapsed ? <CaretRight size={14} weight="bold" /> : <CaretLeft size={14} weight="bold" />}
+            style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'var(--color-sidebar-border)', border: '1px solid var(--color-sidebar-border)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-sidebar-text)', flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,0.15)', transition: 'background 0.15s' }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--color-primary)'; (e.currentTarget as HTMLElement).style.color = '#fff'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-primary)' }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--color-sidebar-border)'; (e.currentTarget as HTMLElement).style.color = 'var(--color-sidebar-text)'; (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-sidebar-border)' }}>
+            {sidebarCollapsed ? <CaretRight size={12} weight="bold" /> : <CaretLeft size={12} weight="bold" />}
           </button>
         )}
       </div>
@@ -196,6 +179,21 @@ export default function Sidebar() {
       <NavItems collapsed={!mobile && sidebarCollapsed} onItemClick={mobile ? () => setMobileSidebarOpen(false) : undefined} />
     </div>
   )
+}
+
+export default function Sidebar() {
+  const { mobileSidebarOpen, setMobileSidebarOpen } = useThemeStore()
+  const { sidebarCollapsed } = useThemeStore()
+
+  // Close mobile sidebar on route change
+  const location = useLocation()
+  useEffect(() => { setMobileSidebarOpen(false) }, [location.pathname, setMobileSidebarOpen])
+
+  // Lock body scroll when mobile sidebar is open
+  useEffect(() => {
+    document.body.style.overflow = mobileSidebarOpen ? 'hidden' : ''
+    return () => { document.body.style.overflow = '' }
+  }, [mobileSidebarOpen])
 
   return (
     <>

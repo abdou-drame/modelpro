@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tasksApi } from '@/lib/api'
 import type { CrmTask } from '@/lib/api'
 import { usePermissions } from '@/hooks/usePermissions'
+import UpgradePrompt from '@/components/UpgradePrompt'
 
 type TaskType   = CrmTask['type']
 type TaskStatut = CrmTask['statut']
@@ -51,7 +52,7 @@ const isToday = (t: CrmTask) => {
 /* ══════════════════════════════════════════════════════════════════════════════ */
 
 export default function TasksListPage() {
-  const { canWriteCommercial } = usePermissions()
+  const { canWriteCommercial, isPro } = usePermissions()
   const qc = useQueryClient()
 
   const [typeFilter,   setTypeFilter]   = useState<'all' | TaskType>('all')
@@ -91,20 +92,32 @@ export default function TasksListPage() {
   const overdue = useMemo(() => tasks.filter(isOverdue), [tasks])
   const todayTasks = useMemo(() => tasks.filter((t) => isToday(t) && t.statut === 'a_faire'), [tasks])
 
+  if (!isPro) return <UpgradePrompt feature="Tâches & activités" description="Planifiez vos tâches commerciales, rappels et rendez-vous. Suivez l'activité de votre équipe et ne laissez aucune opportunité passer." />
+
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .task-item:hover { background: #f8fafc; }
         .task-item { transition: background 0.12s; }
-        .filter-btn-t { transition: all 0.15s; border: none; cursor: pointer; }
+        .filter-btn-t { transition: all 0.15s; border: none; cursor: pointer; flex-shrink: 0; }
         .action-btn { transition: all 0.15s; }
         .action-btn:hover { opacity: 0.8; }
+        .task-new-btn { display:inline-flex; align-items:center; gap:6px; padding:9px 18px; border-radius:10px; border:none; background:var(--color-primary); color:#fff; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+        .filter-group { overflow-x:auto; scrollbar-width:none; flex-wrap:nowrap !important; }
+        .filter-group::-webkit-scrollbar { display:none; }
+        @media(max-width:480px) {
+          .task-new-btn { width:100%; justify-content:center; }
+          .task-row-inner { flex-wrap:wrap !important; }
+          .task-row-actions { width:100%; padding-top:4px; justify-content:flex-start !important; flex-shrink:1 !important; }
+          .create-btn-row { flex-wrap:wrap; }
+          .create-btn-row > button { flex:1 1 auto; justify-content:center; }
+        }
       `}</style>
 
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b' }}>Tâches & Relances</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>Tâches & Relances</h1>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
             {tasks.length} tâche{tasks.length > 1 ? 's' : ''}
             {overdue.length > 0 && <span style={{ marginLeft: '8px', color: '#dc2626', fontWeight: 700 }}>· {overdue.length} en retard</span>}
@@ -113,7 +126,7 @@ export default function TasksListPage() {
         {canWriteCommercial && (
           <button
             onClick={() => setShowCreate((v) => !v)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            className="task-new-btn">
             <IcoPlus /> Nouvelle tâche
           </button>
         )}
@@ -177,7 +190,7 @@ export default function TasksListPage() {
                 onBlur={(e) => (e.target.style.borderColor = '#e2e8f0')} />
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="create-btn-row" style={{ display: 'flex', gap: '8px' }}>
             <button onClick={() => createMutation.mutate()} disabled={!newTitle.trim() || createMutation.isPending}
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: !newTitle.trim() || createMutation.isPending ? 'not-allowed' : 'pointer', opacity: !newTitle.trim() || createMutation.isPending ? 0.6 : 1 }}>
               <IcoCheck /> {createMutation.isPending ? 'Création…' : 'Créer la tâche'}
@@ -193,7 +206,7 @@ export default function TasksListPage() {
       {/* ── Filters ──────────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px', alignItems: 'center' }}>
         {/* Type filter */}
-        <div style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
+        <div className="filter-group" style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
           {(['all', 'tache', 'rappel', 'rendez_vous'] as const).map((t) => (
             <button key={t} className="filter-btn-t"
               onClick={() => setTypeFilter(t)}
@@ -204,7 +217,7 @@ export default function TasksListPage() {
         </div>
 
         {/* Statut filter */}
-        <div style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
+        <div className="filter-group" style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '12px', background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
           {(['all', 'a_faire', 'fait', 'reporte', 'annule'] as const).map((s) => (
             <button key={s} className="filter-btn-t"
               onClick={() => setStatutFilter(s)}
@@ -241,7 +254,7 @@ export default function TasksListPage() {
 
               return (
                 <li key={task.id} className="task-item" style={{ borderBottom: idx < tasks.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-                  <div style={{ padding: '14px 18px', display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
+                  <div className="task-row-inner" style={{ padding: '14px 18px', display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
 
                     {/* Type icon */}
                     <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: type.bg, color: type.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '1px' }}>
@@ -275,7 +288,7 @@ export default function TasksListPage() {
                       </div>
 
                       {task.description && (
-                        <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '500px' }}>
+                        <p style={{ margin: '0 0 6px', fontSize: '12px', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {task.description}
                         </p>
                       )}
@@ -301,7 +314,7 @@ export default function TasksListPage() {
 
                     {/* Action buttons */}
                     {canWriteCommercial && active && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+                      <div className="task-row-actions" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
                         <button className="action-btn" title="Marquer comme fait"
                           onClick={() => completeMutation.mutate(task.id)}
                           disabled={completeMutation.isPending}

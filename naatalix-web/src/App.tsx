@@ -31,6 +31,7 @@ import ProfitabilityPage from '@/pages/ProfitabilityPage'
 import SimulationsListPage from '@/pages/SimulationsListPage'
 import SimulationFormPage from '@/pages/SimulationFormPage'
 import AdvancedAnalysisPage from '@/pages/AdvancedAnalysisPage'
+import AdvancedPickerPage from '@/pages/AdvancedPickerPage'
 import SettingsPage from '@/pages/SettingsPage'
 import SupportPage from '@/pages/SupportPage'
 import OnboardingPage from '@/pages/OnboardingPage'
@@ -38,6 +39,10 @@ import PrivacyPage from '@/pages/PrivacyPage'
 import TermsPage from '@/pages/TermsPage'
 import HelpPage from '@/pages/HelpPage'
 import LandingPage from '@/pages/LandingPage'
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage'
+import ResetPasswordPage from '@/pages/ResetPasswordPage'
+import TresoreriePage from '@/pages/TresoreriePage'
+import SupplierComparisonPage from '@/pages/SupplierComparisonPage'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, retry: 1 } },
@@ -48,13 +53,13 @@ function RequireAuth({ children, skipOnboarding = false }: {
   skipOnboarding?: boolean
 }) {
   const token = useAuthStore((s) => s.token)
+  const user = useAuthStore((s) => s.user)
   const location = useLocation()
 
   if (!token) return <Navigate to="/login" replace />
 
   if (!skipOnboarding) {
-    const onboarded = localStorage.getItem('naatalix_onboarded')
-    if (!onboarded && location.pathname !== '/onboarding') {
+    if (!user?.hasSeenOnboarding && location.pathname !== '/onboarding') {
       return <Navigate to="/onboarding" replace />
     }
   }
@@ -71,10 +76,12 @@ export default function App() {
           <Route path="/"         element={<LandingPage />} />
           <Route path="/login"    element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/privacy"  element={<PrivacyPage />} />
-          <Route path="/terms"    element={<TermsPage />} />
-          <Route path="/help"     element={<HelpPage />} />
-          <Route path="/support"  element={<SupportPage />} />
+          <Route path="/privacy"          element={<PrivacyPage />} />
+          <Route path="/terms"            element={<TermsPage />} />
+          <Route path="/help"             element={<HelpPage />} />
+          <Route path="/support"          element={<SupportPage />} />
+          <Route path="/forgot-password"  element={<ForgotPasswordPage />} />
+          <Route path="/reset-password"   element={<ResetPasswordPage />} />
 
           {/* Onboarding — authentifié mais sans sidebar */}
           <Route
@@ -130,6 +137,9 @@ export default function App() {
             <Route path="/profitability/simulations/new"                    element={<SimulationFormPage />} />
             <Route path="/profitability/simulations/:id"                    element={<SimulationFormPage />} />
             <Route path="/profitability/simulations/:id/analysis"           element={<AdvancedAnalysisPage />} />
+            <Route path="/profitability/advanced"                           element={<AdvancedPickerPage />} />
+            <Route path="/profitability/tresorerie"                        element={<TresoreriePage />} />
+            <Route path="/profitability/supplier-comparison"               element={<SupplierComparisonPage />} />
             <Route path="/settings"               element={<SettingsPage />} />
           </Route>
         </Routes>

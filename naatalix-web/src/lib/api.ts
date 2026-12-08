@@ -26,11 +26,15 @@ api.interceptors.response.use(
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 export const authApi = {
-  login: (telephone: string, password: string) =>
-    api.post<LoginResponse>('/auth/login', { telephone, password }),
+  login: (identifier: string, password: string) =>
+    api.post<LoginResponse>('/auth/login', { telephone: identifier, email: identifier, password }),
   verifyOtp: (tempToken: string, code: string) =>
     api.post<LoginResponse>('/auth/2fa/verify', { tempToken, code }),
   logout: () => api.post('/auth/logout'),
+  forgotPassword: (email: string) =>
+    api.post<{ message: string; devToken?: string }>('/auth/forgot-password', { email }),
+  resetPassword: (token: string, password: string) =>
+    api.post<{ message: string }>('/auth/reset-password', { token, password }),
 }
 
 // ── Company ───────────────────────────────────────────────────────────────────
@@ -62,7 +66,10 @@ export const companyApi = {
   send2faEmailCode: () => api.post('/companies/me/2fa/email/send-code'),
   enable2faEmail: (code: string) => api.post('/companies/me/2fa/email/enable', { code }),
   disable2faEmail: (code: string) => api.post('/companies/me/2fa/email/disable', { code }),
-  updateProfile: (data: { email?: string; nom?: string; prenom?: string }) =>
+  setup2faTotp: () => api.post<{ qrCode: string; secret: string }>('/companies/me/2fa/totp/setup'),
+  enable2faTotp: (code: string) => api.post('/companies/me/2fa/totp/enable', { code }),
+  disable2faTotp: (code: string) => api.post('/companies/me/2fa/totp/disable', { code }),
+  updateProfile: (data: { email?: string; nom?: string; prenom?: string; hasSeenOnboarding?: boolean }) =>
     api.patch<CompanyUser>('/companies/me/profile', data),
 }
 
@@ -295,7 +302,8 @@ export const profitabilityApi = {
   getScore: (periode?: string) =>
     api.get('/crm/profitability/score', { params: periode ? { periode } : undefined }),
   getScoreHistory: () => api.get('/crm/profitability/score/historique'),
-  getTresorerie: () => api.get('/crm/profitability/tresorerie'),
+  getTresorerie: (params?: { semaines?: number; soldeActuel?: number }) =>
+    api.get('/crm/profitability/tresorerie', { params }),
 
   // Simulations de rentabilité (Pro+)
   listSimulations: (params?: PaginationParams) =>
@@ -370,6 +378,9 @@ export interface CompanyUser {
   role: string
   companyId?: number | null
   companyRole?: 'admin' | 'manager' | 'commercial' | 'finance' | 'stock' | 'readonly' | null
+  hasSeenOnboarding?: boolean
+  twoFactorEnabled?: boolean
+  twoFactorMethod?: 'email' | 'totp' | null
 }
 
 export interface Company {
@@ -381,6 +392,7 @@ export interface Company {
   ninea?: string | null
   rccm?: string | null
   logoUrl?: string | null
+  paytrackActif?: boolean
 }
 
 export interface Customer {
@@ -488,16 +500,19 @@ export interface DashboardData {
   parSite?: { site: string; ca: number; valeurStock?: number }[] | null
 }
 
+export interface FinancialHealthDetail {
+  dimension: string
+  poids: number
+  note: number
+  sousIndicateurs: Array<{ nom: string; valeurBrute: number | null; note: number }>
+}
+
 export interface FinancialHealthScore {
-  scoreGlobal: number
-  scoreRentabilite: number
-  scoreLiquidite: number
-  scoreCreances: number
-  scorePerformanceCa: number
-  scoreStocks: number
-  scoreDettes: number
-  appreciation: 'Excellente' | 'Bonne' | 'Satisfaisante' | 'Fragile' | 'Critique'
-  periode: string
+  score: number
+  details: FinancialHealthDetail[]
+  label: string
+  pointsForts: string[]
+  pointsAttention: string[]
 }
 
 export interface CreateQuotePayload {
@@ -769,6 +784,8 @@ export interface Simulation {
   description?: string | null
   prixVente: number
   quantite: number
+  prixEnvisage?: number
+  quantitePrevue?: number
   archive: boolean
   createdAt: string
 }

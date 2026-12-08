@@ -103,34 +103,34 @@
   --color-surface-low:      #f4f6ee;
 }
 
-/* ─── Thème 4 : Lavender ─────────────────────────────────────────────────── */
-[data-theme="lavender"] {
-  --color-primary:          #4e68b1;
-  --color-primary-dark:     #3e538e;
-  --color-primary-light:    #dce1ef;
-  --color-primary-muted:    #edf0f7;
-  --color-sidebar-bg:       #101523;
-  --color-sidebar-hover:    #1f2a47;
-  --color-sidebar-active:   #2f3f6a;
-  --color-sidebar-text:     #95a5d0;
-  --color-sidebar-border:   #1f2a47;
-  --color-background:       #edf0f7;
-  --color-surface-low:      #edf0f7;
+/* ─── Thème 4 : Monochrome ───────────────────────────────────────────────── */
+[data-theme="mono"] {
+  --color-primary:          #374151;
+  --color-primary-dark:     #1f2937;
+  --color-primary-light:    #d1d5db;
+  --color-primary-muted:    #f3f4f6;
+  --color-sidebar-bg:       #111827;
+  --color-sidebar-hover:    #1f2937;
+  --color-sidebar-active:   #374151;
+  --color-sidebar-text:     #9ca3af;
+  --color-sidebar-border:   #1f2937;
+  --color-background:       #f3f4f6;
+  --color-surface-low:      #f3f4f6;
 }
 
-/* ─── Thème 5 : Periwinkle ───────────────────────────────────────────────── */
-[data-theme="periwinkle"] {
-  --color-primary:          #2f3ad0;
-  --color-primary-dark:     #262ea6;
-  --color-primary-light:    #d5d8f6;
-  --color-primary-muted:    #eaebfa;
-  --color-sidebar-bg:       #090c2a;
-  --color-sidebar-hover:    #131753;
-  --color-sidebar-active:   #1c237d;
-  --color-sidebar-text:     #8289e3;
-  --color-sidebar-border:   #131753;
-  --color-background:       #eaebfa;
-  --color-surface-low:      #eaebfa;
+/* ─── Thème 5 : Teal Reef ────────────────────────────────────────────────── */
+[data-theme="teal"] {
+  --color-primary:          #0d9488;
+  --color-primary-dark:     #0a7c72;
+  --color-primary-light:    #99f6e4;
+  --color-primary-muted:    #f0fdfa;
+  --color-sidebar-bg:       #022c29;
+  --color-sidebar-hover:    #064e3b;
+  --color-sidebar-active:   #0f766e;
+  --color-sidebar-text:     #5eead4;
+  --color-sidebar-border:   #064e3b;
+  --color-background:       #f0fdfa;
+  --color-surface-low:      #f0fdfa;
 }
 
 /* ─── Thème 6 : Sweet Salmon ─────────────────────────────────────────────── */

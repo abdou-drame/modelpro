@@ -15,7 +15,9 @@
     "seed:naatalix:reset": "ts-node --transpile-only src/naatalixSeed.ts --reset",
     "db:clean": "ts-node --transpile-only src/clean-db.ts",
     "staff:create": "ts-node --transpile-only src/createStaff.ts",
-    "dexpay:setup-products": "ts-node --transpile-only src/setupDexpayProducts.ts"
+    "dexpay:setup-products": "ts-node --transpile-only src/setupDexpayProducts.ts",
+    "seed:backoffice": "ts-node --transpile-only src/backofficeSeeder.ts",
+    "seed:backoffice:reset": "ts-node --transpile-only src/backofficeSeeder.ts --reset"
   },
   "keywords": [],
   "author": "",

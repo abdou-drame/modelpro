@@ -54,31 +54,47 @@ export default function CustomersListPage() {
   const nbProspects = customers.filter((c) => c.statut === 'prospect').length
   const nbTotal     = customers.length
 
+  const handleExport = async () => {
+    try {
+      const res = await customersApi.export()
+      const url = URL.createObjectURL(res.data as Blob)
+      const a = document.createElement('a'); a.href = url; a.download = 'clients.csv'; a.click()
+      URL.revokeObjectURL(url)
+    } catch { alert('Erreur lors de l\'export.') }
+  }
+
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .cust-table-row:hover { background: #f8fafc; }
         .cust-table-row { transition: background 0.12s; cursor: pointer; }
         .filter-btn { transition: all 0.15s; border: none; cursor: pointer; }
         @media(max-width:640px) { .cust-table-wrap { display:none; } .cust-cards { display:flex !important; } }
+        .cust-action-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 10px; border: none; background: var(--color-primary); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        @media(max-width:480px) { .cust-action-btn { width: 100%; justify-content: center; } }
       `}</style>
 
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b' }}>Clients & Prospects</h1>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ margin: 0, fontSize: 'clamp(17px,4vw,20px)', fontWeight: 800, color: '#1e293b' }}>Clients & Prospects</h1>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>
             {nbTotal} contact{nbTotal > 1 ? 's' : ''} · {nbClients} client{nbClients > 1 ? 's' : ''} · {nbProspects} prospect{nbProspects > 1 ? 's' : ''}
           </p>
         </div>
-        {canWriteCommercial && (
-          <button
-            onClick={() => navigate('/crm/clients/new')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 18px', borderRadius: '10px', border: 'none', background: 'var(--color-primary)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Nouveau client
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button onClick={handleExport}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 14px', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#fff', fontSize: '12px', fontWeight: 600, color: '#64748b', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Exporter CSV
           </button>
-        )}
+          {canWriteCommercial && (
+            <button onClick={() => navigate('/crm/clients/new')} className="cust-action-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Nouveau client
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── Stat cards ───────────────────────────────────────────────────── */}

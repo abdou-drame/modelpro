@@ -112,7 +112,7 @@ export default function CreateQuotePage() {
   const saveErr  = createMutation.error as any
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, fontFamily: 'var(--font-sans)', padding: 'clamp(12px,3vw,24px)' }}>
       <style>{`
         .cq-input, .cq-num {
           width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #e2e8f0;
@@ -126,7 +126,20 @@ export default function CreateQuotePage() {
         }
         .cq-line { background: #f8fafc; border: 1px solid #e9edf5; border-radius: 12px; padding: 14px; }
         .cq-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
-        @media(max-width:1024px) { .cq-layout { flex-direction: column !important; } }
+        @media(max-width:1024px) {
+          .cq-layout { flex-direction: column !important; }
+          .cq-summary { width: 100% !important; position: static !important; }
+        }
+        @media(max-width:640px) {
+          .cq-client-grid { grid-template-columns: 1fr !important; }
+          .cq-line-grid { grid-template-columns: 1fr auto auto !important; }
+          .cq-line-net { display: none !important; }
+          .cq-step-label { display: none; }
+          .cq-line-actions { flex-wrap: wrap; }
+        }
+        @media(max-width:480px) {
+          .cq-line-grid { grid-template-columns: 1fr 54px 86px !important; }
+        }
       `}</style>
 
       {/* Header */}
@@ -139,14 +152,14 @@ export default function CreateQuotePage() {
             </svg>
           </button>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '11px', color: '#94a3b8' }}>Commercial</span>
               <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
               <span style={{ fontSize: '11px', color: '#94a3b8', cursor: 'pointer', textDecoration: 'underline' }} onClick={() => navigate('/erp/quotes')}>Devis</span>
               <span style={{ fontSize: '11px', color: '#cbd5e1' }}>/</span>
               <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>Nouveau</span>
             </div>
-            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1e293b', lineHeight: 1.1 }}>Nouveau devis</h1>
+            <h1 style={{ margin: 0, fontSize: 'clamp(15px,4vw,20px)', fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>Nouveau devis</h1>
           </div>
         </div>
 
@@ -160,7 +173,7 @@ export default function CreateQuotePage() {
             <div key={step.n} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <div style={{ width: '22px', height: '22px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, background: step.done ? 'var(--color-primary)' : '#f1f5f9', color: step.done ? '#fff' : '#94a3b8' }}>{step.n}</div>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: step.done ? 'var(--color-primary)' : '#94a3b8' }}>{step.label}</span>
+                <span className="cq-step-label" style={{ fontSize: '12px', fontWeight: 600, color: step.done ? 'var(--color-primary)' : '#94a3b8' }}>{step.label}</span>
               </div>
               {i < arr.length - 1 && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>}
             </div>
@@ -183,7 +196,7 @@ export default function CreateQuotePage() {
           {/* Section 1 — Client & Validité */}
           <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
             <p style={{ margin: '0 0 14px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>1. Client &amp; Validité</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div className="cq-client-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
               <div style={{ position: 'relative' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Client *</label>
                 {selectedClient ? (
@@ -251,25 +264,25 @@ export default function CreateQuotePage() {
                 const netHT = Math.round(line.qty * line.unitPrice * (1 - line.discountPct / 100))
                 return (
                   <div key={line.id} className="cq-line">
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto auto', gap: '8px', alignItems: 'end', marginBottom: '8px' }}>
+                    <div className="cq-line-grid" style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto auto', gap: '8px', alignItems: 'end', marginBottom: '8px' }}>
                       <div>
                         <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>Désignation</label>
                         <input className="cq-input" style={{ padding: '7px 10px', fontSize: '12px' }} value={line.designation}
                           onChange={(e) => updateLine(line.id, 'designation', e.target.value)} placeholder="Produit ou service" />
                       </div>
-                      <div>
+                      <div className="cq-line-qty">
                         <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>Qté</label>
                         <input type="number" min={1} className="cq-num"
-                          style={{ width: '64px', padding: '7px 10px', fontSize: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', outline: 'none', textAlign: 'center' }}
+                          style={{ width: '64px', padding: '7px 6px', fontSize: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', outline: 'none', textAlign: 'center' }}
                           value={line.qty} onChange={(e) => updateLine(line.id, 'qty', Number(e.target.value) || 1)} />
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>PU HT (FCFA)</label>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>PU HT</label>
                         <input type="number" min={0} className="cq-num"
-                          style={{ width: '120px', padding: '7px 10px', fontSize: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', outline: 'none' }}
+                          style={{ width: '100px', padding: '7px 6px', fontSize: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', outline: 'none' }}
                           value={line.unitPrice} onChange={(e) => updateLine(line.id, 'unitPrice', Number(e.target.value) || 0)} />
                       </div>
-                      <div style={{ textAlign: 'right' }}>
+                      <div className="cq-line-net" style={{ textAlign: 'right' }}>
                         <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>Net HT</div>
                         <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', whiteSpace: 'nowrap' }}>{fmtFCFA(netHT)}</div>
                       </div>
@@ -278,7 +291,7 @@ export default function CreateQuotePage() {
                           style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', fontSize: '18px', lineHeight: 1, padding: '4px', marginBottom: '0' }}>×</button>
                       )}
                     </div>
-                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                    <div className="cq-line-actions" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#64748b', fontWeight: 500 }}>
                         Remise %
                         <input type="number" min={0} max={100}
@@ -300,7 +313,7 @@ export default function CreateQuotePage() {
         </div>
 
         {/* Right — Summary & Actions */}
-        <div style={{ width: '280px', flexShrink: 0, position: 'sticky', top: '20px' }}>
+        <div className="cq-summary" style={{ width: '280px', flexShrink: 0, position: 'sticky', top: '20px' }}>
           <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
             <p style={{ margin: '0 0 14px', fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.07em' }}>3. Récapitulatif</p>
 

@@ -19,9 +19,9 @@ const DEFAULT_PACKS: Array<{
   prixAnnuel: number;
   limiteModelesActifs: number | null;
 }> = [
-  { code: 'essentiel', nom: 'Essentiel', prixMensuel: 3000, prixAnnuel: 30000, limiteModelesActifs: 5 },
-  { code: 'pro', nom: 'Pro', prixMensuel: 7500, prixAnnuel: 75000, limiteModelesActifs: 30 },
-  { code: 'business', nom: 'Business', prixMensuel: 13000, prixAnnuel: 130000, limiteModelesActifs: null },
+  { code: 'essentiel', nom: 'Essentiel', prixMensuel: 5000, prixAnnuel: 50000, limiteModelesActifs: 5 },
+  { code: 'pro', nom: 'Pro', prixMensuel: 10000, prixAnnuel: 100000, limiteModelesActifs: 30 },
+  { code: 'business', nom: 'Business', prixMensuel: 20000, prixAnnuel: 200000, limiteModelesActifs: null },
 ];
 
 // Crée les 3 packs s'ils n'existent pas encore (n'écrase jamais un pack déjà modifié depuis l'admin),
@@ -206,6 +206,14 @@ async function runAutoMigrations() {
     `ALTER TABLE crm_invoices ADD COLUMN IF NOT EXISTS site_id INTEGER;`,
     `ALTER TABLE crm_purchase_orders ADD COLUMN IF NOT EXISTS site_id INTEGER;`,
     `ALTER TABLE companies ADD COLUMN IF NOT EXISTS objectif_ca_mensuel_fcfa DOUBLE PRECISION;`,
+    `ALTER TABLE saas_subscriptions ADD COLUMN IF NOT EXISTS "motifSuspension" TEXT;`,
+    `ALTER TABLE saas_subscriptions ADD COLUMN IF NOT EXISTS "alerteExpirationEnvoyee" BOOLEAN NOT NULL DEFAULT false;`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS "hasSeenOnboarding" BOOLEAN NOT NULL DEFAULT false;`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS "passwordResetToken" VARCHAR(255);`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS "passwordResetExpiresAt" TIMESTAMP WITH TIME ZONE;`,
+    // Utilisateurs entreprise existants : déjà passés par l'onboarding (ou l'ont ignoré via localStorage)
+    // → on les marque directement comme ayant vu l'onboarding pour éviter une redirection forcée au redémarrage.
+    `UPDATE users SET "hasSeenOnboarding" = true WHERE role = 'entreprise' AND "hasSeenOnboarding" = false AND created_at < NOW();`,
   ];
 
   for (const query of migrations) {
@@ -218,7 +226,7 @@ async function runAutoMigrations() {
 }
 
 runAutoMigrations()
-  .then(() => sequelize.sync({ force: false }))
+  .then(() => sequelize.sync({ force: false, alter: process.env.NODE_ENV !== 'production' }))
   .then(() => bootstrapAbonnements())
   .then(() => bootstrapSaas())
   .then(() => runSaasMaintenanceJob())
